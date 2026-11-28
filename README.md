@@ -88,6 +88,13 @@ The **Project Hub** lists your projects, launches or opens them in the editor, c
 +--------------------------------------------------------------+-----------------+
 ```
 
+**Scene prefabs.** Right-click an entity in the Hierarchy and choose **Save as Prefab**.
+The Project tray reveals the new file in `assets/prefabs/`. Drag it into a scene or choose
+**Add to Scene** in the Inspector. Each placement creates an independent copy of the entity and
+its children. Component fields and signals can refer to other members of that copy. Assign any
+scene-specific targets after placement. Undo removes the whole placement in one step.
+
+
 | Panel | Purpose |
 | --- | --- |
 | **Menu Bar & Toolbar** | Scene/project management, undo/redo, Play/Pause/Step (`Ctrl+P`), Compile (`Ctrl+B`), Run Game (`F5`), Debug, and Layout options |

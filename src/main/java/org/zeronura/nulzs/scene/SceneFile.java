@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
 
 /**
  * Scenes saved as files: the entities of a scene with their names, tags, transforms, parents and components, each
@@ -124,6 +125,16 @@ public final class SceneFile {
     public static List<Entity> instantiateEntities(List<Map<String, Object>> entities, Scene scene, ClassLoader loader,
                                                    Map<String, Entity> byId, Map<Entity, String> ids, boolean freshIds,
                                                    List<String> problems) {
+        List<Entity> tops = buildEntities(entities, loader, byId, ids, freshIds, problems);
+        for (Entity top : tops) {
+            scene.add(top);
+        }
+        return tops;
+    }
+
+    static List<Entity> buildEntities(List<Map<String, Object>> entities, ClassLoader loader,
+                                      Map<String, Entity> byId, Map<Entity, String> ids, boolean freshIds,
+                                      List<String> problems) {
         Map<String, String> renamed = new HashMap<>();
         if (freshIds) {
             Set<String> taken = new HashSet<>(byId.keySet());
@@ -214,9 +225,6 @@ public final class SceneFile {
                 tops.add(entity);
             }
         }
-        for (Entity top : tops) {
-            scene.add(top);
-        }
         return tops;
     }
 
@@ -263,19 +271,19 @@ public final class SceneFile {
     public static List<Object> serializeEntities(List<Entity> tops, Map<Entity, String> ids) {
         List<Object> out = new ArrayList<>();
         for (Entity top : tops) {
-            serialize(top, ids, out);
+            serialize(top, e -> idOf(e, ids), out);
         }
         return out;
     }
 
-    private static void serialize(Entity entity, Map<Entity, String> ids, List<Object> out) {
+    static void serialize(Entity entity, Function<Entity, String> idFor, List<Object> out) {
         if (entity.isDestroyed()) {
             return;
         }
         Map<String, Object> json = new LinkedHashMap<>();
-        json.put("id", idOf(entity, ids));
+        json.put("id", idFor.apply(entity));
         json.put("name", entity.name());
-        json.put("parent", entity.parent() == null ? null : idOf(entity.parent(), ids));
+        json.put("parent", entity.parent() == null ? null : idFor.apply(entity.parent()));
         json.put("active", entity.isActiveSelf());
         json.put("tags", new ArrayList<>(new java.util.TreeSet<>(entity.tags())));
         Transform transform = entity.transform();
@@ -296,7 +304,7 @@ public final class SceneFile {
             Map<String, Object> saved = new LinkedHashMap<>();
             saved.put("type", component.getClass().getName());
             saved.put("enabled", component.isEnabled());
-            saved.put("fields", ComponentFields.save(component, e -> e.isDestroyed() ? null : idOf(e, ids)));
+            saved.put("fields", ComponentFields.save(component, e -> e.isDestroyed() ? null : idFor.apply(e)));
             if (component instanceof StoresData stores) {
                 saved.put("data", stores.saveData());
             }
@@ -305,7 +313,7 @@ public final class SceneFile {
         json.put("components", components);
         out.add(json);
         for (Entity child : entity.children()) {
-            serialize(child, ids, out);
+            serialize(child, idFor, out);
         }
     }
 

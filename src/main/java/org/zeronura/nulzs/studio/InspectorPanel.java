@@ -1262,8 +1262,8 @@ final class InspectorPanel {
                 }
                 y += 36f;
             }
-            case MODEL -> {
-                if (ui.primaryButton("assetAddModel", "Add to Scene", button)) {
+            case MODEL, PREFAB -> {
+                if (ui.primaryButton("assetAddToScene", "Add to Scene", button)) {
                     studio.dropAsset(file, studio.viewport.spawnPoint(), null);
                 }
                 y += 36f;
@@ -1283,6 +1283,7 @@ final class InspectorPanel {
                         }
                     });
                     y += Theme.ROW + 4f;
+                    spriteUsages(ui, file.toAbsolutePath().normalize());
                 }
                 Texture preview = studio.assets.preview(file, pixelArt);
                 if (preview != null) {
@@ -1331,6 +1332,54 @@ final class InspectorPanel {
             ui.gui.popClip();
             y += box.height() + 8f;
         }
+    }
+
+    private void spriteUsages(Ui ui, Path image) {
+        if (!section(ui, "spriteUsages", "Used By", Icon.LINK, null, null, null)) return;
+        var results = studio.spriteUsages.find(studio.assetsRoot(), studio.engine().assets(), image, studio.doc());
+        Path previous = null;
+        boolean first = true;
+        int rowIndex = 0;
+        for (var use : results.uses()) {
+            if (first || !java.util.Objects.equals(previous, use.scene())) {
+                first = false;
+                previous = use.scene();
+                String scene = previous == null ? "Untitled" : studio.assetPath(previous);
+                Rect header = new Rect(left, y, width, 22f);
+                if (visible(y, header.height())) {
+                    if (scene == null) scene = studio.displayPath(previous);
+                    Icon.SCENE.drawInRow(ui, left + 2f, header, Theme.SMALL_ICON_SIZE, Theme.TEXT_MUTED);
+                    ui.textIn(ui.fit(scene, width - 24f, Theme.SMALL_SCALE), header, left + 22f,
+                            Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+                    ui.tooltip("usageScene:" + scene, header, scene);
+                }
+                y += header.height();
+            }
+            Rect row = new Rect(left, y, width, Theme.ROW);
+            if (visible(y, row.height())) {
+                if (ui.hover(row)) ui.gui.rounded(row, Theme.RADIUS, Theme.HOVER);
+                Icon.SPRITE.drawInRow(ui, left + 14f, row, Theme.SMALL_ICON_SIZE, Theme.MENU_ICON);
+                ui.textIn(ui.fit(use.name(), width - 62f), row, left + 36f, Theme.TEXT);
+                Icon.CHEVRON_RIGHT.drawInRow(ui, left + width - 18f, row, Theme.SMALL_ICON_SIZE, Theme.TEXT_MUTED);
+                String key = "spriteUse:" + use.scene() + ":" + use.id() + ":" + rowIndex;
+                ui.tooltip(key, row, "Select " + use.name() + " in the scene");
+                if (ui.clicked(key, row)) studio.revealSpriteUsage(use, image);
+            }
+            rowIndex++;
+            y += row.height();
+        }
+        if (results.searching() || (results.uses().isEmpty() && results.unreadable().isEmpty())) {
+            ui.text(results.searching() ? "Searching scenes..." : "No sprites use this image.",
+                    left + 4f, y, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+            y += 22f;
+        }
+        if (!results.unreadable().isEmpty()) {
+            String message = "Incomplete search (" + results.unreadable().size() + " unreadable)";
+            ui.text(ui.fit(message, width, Theme.SMALL_SCALE), left + 4f, y, Theme.SMALL_SCALE, Theme.WARNING);
+            ui.tooltip("usageError", new Rect(left, y, width, 22f), studio.displayPath(results.unreadable().getFirst()));
+            y += 22f;
+        }
+        y += 6f;
     }
 
     static String size(long bytes) {

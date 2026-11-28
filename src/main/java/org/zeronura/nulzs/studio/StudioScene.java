@@ -27,6 +27,7 @@ import org.zeronura.nulzs.scene.ComponentFields;
 import org.zeronura.nulzs.scene.Entity;
 import org.zeronura.nulzs.scene.Scene;
 import org.zeronura.nulzs.scene.SceneFile;
+import org.zeronura.nulzs.scene.ScenePrefab;
 import org.zeronura.nulzs.scene.SceneHost;
 import org.zeronura.nulzs.scene.SceneSettings;
 import org.zeronura.nulzs.ui.Rect;
@@ -1412,6 +1413,8 @@ final class StudioScene extends Scene {
         boolean any = doc != null && !doc.selection.isEmpty();
         List<Menu.Item> items = new ArrayList<>();
         items.add(new Menu.Command(Icon.PENCIL, "Rename", this::renameSelection).enabledWhen(() -> any));
+        items.add(new Menu.Command(AssetKind.PREFAB.icon(), "Save as Prefab...", this::savePrefabDialog)
+                .enabledWhen(() -> doc != null && doc.selection.size() == 1 && !playing));
         items.add(new Menu.Command(Icon.COPY, "Duplicate", this::duplicate).enabledWhen(() -> any));
         items.add(new Menu.Command(Icon.COPY, "Copy", this::copyEntities).enabledWhen(() -> any));
         items.add(new Menu.Command(Icon.PASTE, "Paste", this::pasteEntities));
@@ -2362,6 +2365,29 @@ final class StudioScene extends Scene {
                 });
     }
 
+    private void savePrefabDialog() {
+        Entity root = doc.primary();
+        if (root == null) return;
+        Path folder = assetsRoot().resolve("prefabs");
+        dialog(Dialog.prompt("Save as Prefab", "Name, in " + displayPath(folder), root.name(), name -> {
+            String problem = fileNameProblem(name);
+            if (problem != null) return problem;
+            return Files.exists(folder.resolve(name.trim() + ScenePrefab.EXTENSION)) ? "A prefab with this name exists" : null;
+        }, name -> {
+            Path file = folder.resolve(name.trim() + ScenePrefab.EXTENSION);
+            try {
+                doc.savePrefab(root, file);
+                selectTray(Tray.PROJECT);
+                assets.refresh();
+                assets.reveal(file);
+                selectAsset(file);
+                status("Saved " + displayPath(file), false);
+            } catch (IOException | RuntimeException e) {
+                status("Could not save prefab: " + e.getMessage(), true);
+            }
+        }));
+    }
+
     /** Puts a dropped file in the scene: a model or picture as a new entity, a script onto the entity it fell on. */
     void dropAsset(Path file, Vector3f at, Entity onto) {
         if (doc == null) {
@@ -2371,6 +2397,16 @@ final class StudioScene extends Scene {
         String path = assetPath(file);
         switch (kind) {
             case SCENE -> openScene(file);
+            case PREFAB -> {
+                try {
+                    doc.placePrefab(file, at);
+                    selectionChanged();
+                    centerTab = SCENE_TAB;
+                    status("Placed " + doc.primary().name(), false);
+                } catch (IOException | RuntimeException e) {
+                    status("Could not place prefab: " + e.getMessage(), true);
+                }
+            }
             case SCRIPT -> {
                 if (onto != null) {
                     addScript(onto, file);
