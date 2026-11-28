@@ -129,7 +129,7 @@ public final class ProjectHub implements Game {
                 titleX += 112f;
             }
             gui.text("Ryu3D", titleX, margin + 4f, 6f, Color.WHITE);
-            gui.text("Project Hub  ·  v" + EngineVersion.current(), titleX, margin + gui.textHeight(6f) + 16f, 3f, ACCENT);
+            gui.text("Project Hub  |  v" + EngineVersion.current(), titleX, margin + gui.textHeight(6f) + 16f, 3f, ACCENT);
             UpdateChecker.ReleaseInfo pendingUpdate = availableUpdate;
             if (pendingUpdate != null) {
                 Rect updateBtn = new Rect(width - margin - 260f, margin + 12f, 260f, 56f);
@@ -163,21 +163,21 @@ public final class ProjectHub implements Game {
 
         private void drawTermsModal(Gui gui, float width, float height) {
             gui.rect(new Rect(0f, 0f, width, height), new Color(0f, 0f, 0f, 0.65f));
-            float mw = Math.min(920f, width - 80f);
-            float mh = Math.min(700f, height - 80f);
+            float mw = Math.min(680f, width - 120f);
+            float mh = Math.min(480f, height - 120f);
             Rect box = new Rect((width - mw) * 0.5f, (height - mh) * 0.5f, mw, mh);
             gui.panel(box, PANEL);
-            gui.roundedOutline(box, 12f, 2f, ACCENT.withAlpha(0.6f));
-            float pad = 28f;
-            gui.text("Ryu3D License & Terms Agreement", box.x() + pad, box.y() + pad, 3.6f, Color.WHITE);
-            Rect notesBox = new Rect(box.x() + pad, box.y() + pad + 64f, box.width() - 2f * pad,
-                    box.height() - 2f * pad - 150f);
+            gui.roundedOutline(box, 10f, 1.5f, ACCENT.withAlpha(0.55f));
+            float pad = 22f;
+            gui.text("Ryu3D License & Terms Agreement", box.x() + pad, box.y() + pad, 2.5f, Color.WHITE);
+            Rect notesBox = new Rect(box.x() + pad, box.y() + pad + 44f, box.width() - 2f * pad,
+                    box.height() - 2f * pad - 106f);
             drawScrollableText(gui, notesBox, TermsAgreement.TEXT);
-            float btnY = box.y() + box.height() - pad - 56f;
-            if (gui.button("hub-terms-decline", "Decline & Quit", new Rect(box.x() + pad, btnY, 240f, 56f))) {
+            float btnY = box.y() + box.height() - pad - 42f;
+            if (gui.button("hub-terms-decline", "Decline & Quit", new Rect(box.x() + pad, btnY, 175f, 42f))) {
                 engine().quit();
             }
-            if (gui.button("hub-terms-accept", "I Accept", new Rect(box.x() + box.width() - pad - 220f, btnY, 220f, 56f))) {
+            if (gui.button("hub-terms-accept", "I Accept", new Rect(box.x() + box.width() - pad - 160f, btnY, 160f, 42f))) {
                 TermsAgreement.accept();
                 updateTermsAccepted = true;
                 termsModalOpen = false;
@@ -189,67 +189,67 @@ public final class ProjectHub implements Game {
 
         private void drawUpdateModal(Gui gui, UpdateChecker.ReleaseInfo release, float width, float height) {
             gui.rect(new Rect(0f, 0f, width, height), new Color(0f, 0f, 0f, 0.58f));
-            float mw = Math.min(920f, width - 80f);
-            float mh = Math.min(740f, height - 80f);
+            float mw = Math.min(680f, width - 120f);
+            float mh = Math.min(520f, height - 120f);
             Rect box = new Rect((width - mw) * 0.5f, (height - mh) * 0.5f, mw, mh);
             gui.panel(box, PANEL);
-            gui.roundedOutline(box, 12f, 2f, ACCENT.withAlpha(0.6f));
-            float pad = 28f;
-            gui.text("Software Update  —  Ryu3D " + release.tag(), box.x() + pad, box.y() + pad, 3.6f, Color.WHITE);
+            gui.roundedOutline(box, 10f, 1.5f, ACCENT.withAlpha(0.55f));
+            float pad = 22f;
+            gui.text("Software Update - Ryu3D " + release.tag(), box.x() + pad, box.y() + pad, 2.5f, Color.WHITE);
             gui.text("Current: v" + EngineVersion.current() + "   ->   New: " + release.tag(),
-                    box.x() + pad, box.y() + pad + 54f, 2.2f, ACCENT);
+                    box.x() + pad, box.y() + pad + 36f, 1.75f, ACCENT);
 
-            if (gui.button("hub-tab-notes", "Release Notes", new Rect(box.x() + pad, box.y() + pad + 92f, 210f, 44f))) {
+            if (gui.button("hub-tab-notes", "Release Notes", new Rect(box.x() + pad, box.y() + pad + 64f, 160f, 34f))) {
                 viewingTerms = false;
                 notesScroll = 0f;
             }
-            if (gui.button("hub-tab-terms", "Terms & License", new Rect(box.x() + pad + 224f, box.y() + pad + 92f, 220f, 44f))) {
+            if (gui.button("hub-tab-terms", "Terms & License", new Rect(box.x() + pad + 170f, box.y() + pad + 64f, 170f, 34f))) {
                 viewingTerms = true;
                 notesScroll = 0f;
             }
 
-            float footerReserve = updater.busy() || updater.state() == AppUpdater.State.FAILED ? 160f : 146f;
-            Rect notesBox = new Rect(box.x() + pad, box.y() + pad + 150f, box.width() - 2f * pad,
-                    Math.max(150f, box.height() - 2f * pad - 150f - footerReserve));
+            float footerReserve = updater.busy() || updater.state() == AppUpdater.State.FAILED ? 116f : 104f;
+            Rect notesBox = new Rect(box.x() + pad, box.y() + pad + 108f, box.width() - 2f * pad,
+                    Math.max(120f, box.height() - 2f * pad - 108f - footerReserve));
             drawScrollableText(gui, notesBox, viewingTerms ? TermsAgreement.TEXT : release.notes());
 
             if (updater.busy() || updater.state() == AppUpdater.State.FAILED) {
-                float barY = notesBox.y() + notesBox.height() + 20f;
+                float barY = notesBox.y() + notesBox.height() + 14f;
                 String msg = updater.state() == AppUpdater.State.FAILED
                         ? "Update failed: " + updater.errorMessage() : updater.statusText();
-                gui.text(fit(gui, msg, box.width() - 2f * pad - 240f, 2.1f),
-                        box.x() + pad, barY, 2.1f, updater.state() == AppUpdater.State.FAILED ? ERROR : Color.WHITE);
+                gui.text(fit(gui, msg, box.width() - 2f * pad - 180f, 1.7f),
+                        box.x() + pad, barY, 1.7f, updater.state() == AppUpdater.State.FAILED ? ERROR : Color.WHITE);
                 if (updater.state() == AppUpdater.State.DOWNLOADING && updater.totalBytes() > 0) {
                     int pct = Math.round(updater.progress() * 100f);
                     String sz = AppUpdater.formatBytes(updater.downloadedBytes()) + " / "
                             + AppUpdater.formatBytes(updater.totalBytes()) + " (" + pct + "%)";
-                    gui.text(sz, box.x() + box.width() - pad - gui.textWidth(sz, 2.1f), barY, 2.1f, ACCENT);
+                    gui.text(sz, box.x() + box.width() - pad - gui.textWidth(sz, 1.7f), barY, 1.7f, ACCENT);
                 }
-                Rect bar = new Rect(box.x() + pad, barY + 38f, box.width() - 2f * pad, 16f);
-                gui.rounded(bar, 8f, Color.rgb(0x191D23));
+                Rect bar = new Rect(box.x() + pad, barY + 28f, box.width() - 2f * pad, 12f);
+                gui.rounded(bar, 6f, Color.rgb(0x191D23));
                 if (updater.progress() > 0f) {
-                    gui.rounded(new Rect(bar.x(), bar.y(), bar.width() * updater.progress(), bar.height()), 8f, ACCENT);
+                    gui.rounded(new Rect(bar.x(), bar.y(), bar.width() * updater.progress(), bar.height()), 6f, ACCENT);
                 }
             } else {
-                float checkY = notesBox.y() + notesBox.height() + 18f;
+                float checkY = notesBox.y() + notesBox.height() + 12f;
                 String label = (updateTermsAccepted ? "[x] " : "[ ] ") + "I agree to the Ryu3D License & Update Terms";
-                if (gui.button("hub-terms-check", label, new Rect(box.x() + pad, checkY, 620f, 44f))) {
+                if (gui.button("hub-terms-check", label, new Rect(box.x() + pad, checkY, 460f, 34f))) {
                     updateTermsAccepted = !updateTermsAccepted;
                     updateTermsWarning = false;
                 }
                 if (updateTermsWarning) {
-                    gui.text("Required before updating", box.x() + pad + 636f, checkY + 10f, 2.0f, ERROR);
+                    gui.text("Required before updating", box.x() + pad + 472f, checkY + 8f, 1.65f, ERROR);
                 }
             }
 
-            float btnY = box.y() + box.height() - pad - 56f;
+            float btnY = box.y() + box.height() - pad - 42f;
             if (updater.busy()) {
-                if (gui.button("hub-update-cancel", "Cancel", new Rect(box.x() + box.width() - pad - 180f, btnY, 180f, 56f))) {
+                if (gui.button("hub-update-cancel", "Cancel", new Rect(box.x() + box.width() - pad - 140f, btnY, 140f, 42f))) {
                     updater.cancel();
                 }
             } else {
                 if (gui.button("hub-update-now", "Update & Restart",
-                        new Rect(box.x() + box.width() - pad - 250f, btnY, 250f, 56f))) {
+                        new Rect(box.x() + box.width() - pad - 190f, btnY, 190f, 42f))) {
                     if (!updateTermsAccepted) {
                         updateTermsWarning = true;
                     } else {
@@ -258,11 +258,11 @@ public final class ProjectHub implements Game {
                     }
                 }
                 if (gui.button("hub-update-later", "Later",
-                        new Rect(box.x() + box.width() - pad - 450f, btnY, 180f, 56f))) {
+                        new Rect(box.x() + box.width() - pad - 340f, btnY, 140f, 42f))) {
                     updateModalOpen = false;
                 }
                 if (gui.button("hub-update-skip", "Skip Version",
-                        new Rect(box.x() + pad, btnY, 210f, 56f))) {
+                        new Rect(box.x() + pad, btnY, 160f, 42f))) {
                     UpdateChecker.skipVersion(release.version());
                     availableUpdate = null;
                     updateModalOpen = false;
@@ -275,7 +275,9 @@ public final class ProjectHub implements Game {
             gui.roundedOutline(notesBox, 8f, 1f, BORDER);
             String text = (rawText == null || rawText.isBlank()) ? "No release notes provided." : rawText;
             java.util.List<String> wrapped = new java.util.ArrayList<>();
-            float textMaxW = notesBox.width() - 48f;
+            float textMaxW = notesBox.width() - 40f;
+            float bodyScale = 1.65f;
+            float headingScale = 1.9f;
             for (String raw : text.split("\n")) {
                 String line = raw.trim();
                 if (line.isEmpty()) {
@@ -285,7 +287,7 @@ public final class ProjectHub implements Game {
                 StringBuilder cur = new StringBuilder();
                 for (String word : line.split(" ")) {
                     String tried = cur.isEmpty() ? word : cur + " " + word;
-                    if (!cur.isEmpty() && gui.textWidth(tried, 2.1f) > textMaxW) {
+                    if (!cur.isEmpty() && gui.textWidth(tried, bodyScale) > textMaxW) {
                         wrapped.add(cur.toString());
                         cur.setLength(0);
                         cur.append(word);
@@ -296,19 +298,27 @@ public final class ProjectHub implements Game {
                 }
                 if (!cur.isEmpty()) wrapped.add(cur.toString());
             }
-            float lineH = 32f;
-            int visibleLines = Math.max(1, (int) ((notesBox.height() - 24f) / lineH));
+            float lineH = 24f;
+            int visibleLines = Math.max(1, (int) ((notesBox.height() - 20f) / lineH));
             if (gui.hovered(notesBox)) {
                 notesScroll -= input().scroll() * 2f;
             }
-            notesScroll = Math.max(0f, Math.min(Math.max(0, wrapped.size() - visibleLines), notesScroll));
+            float maxScroll = Math.max(0, wrapped.size() - visibleLines);
+            notesScroll = Math.max(0f, Math.min(maxScroll, notesScroll));
             int first = (int) notesScroll;
             for (int i = first; i < Math.min(wrapped.size(), first + visibleLines); i++) {
                 String line = wrapped.get(i);
                 boolean heading = line.startsWith("#");
                 String shown = heading ? line.replaceFirst("^#+\\s*", "") : line;
-                gui.text(shown, notesBox.x() + 18f, notesBox.y() + 14f + (i - first) * lineH,
-                        heading ? 2.4f : 2.1f, heading ? Color.WHITE : gui.style().mutedText);
+                gui.text(shown, notesBox.x() + 14f, notesBox.y() + 10f + (i - first) * lineH,
+                        heading ? headingScale : bodyScale, heading ? Color.WHITE : gui.style().mutedText);
+            }
+            if (maxScroll > 0f) {
+                float trackH = notesBox.height() - 16f;
+                float thumbH = Math.max(24f, trackH * visibleLines / wrapped.size());
+                float thumbY = notesBox.y() + 8f + (trackH - thumbH) * (notesScroll / maxScroll);
+                gui.rounded(new Rect(notesBox.x() + notesBox.width() - 10f, thumbY, 5f, thumbH), 2.5f,
+                        gui.style().mutedText.withAlpha(0.45f));
             }
         }
 
