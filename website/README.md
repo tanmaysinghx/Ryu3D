@@ -18,6 +18,10 @@ Open [localhost:4200](http://localhost:4200). Angular rebuilds the app as you ed
 
 Run `npm test` to check desktop platform and processor selection, SDK fallback, and release asset validation. Run `npm run build` to compile the Angular templates and produce the optimized static site in `dist/ryu3d/browser/`. The relative base URL supports deployment at a domain root or a subdirectory.
 
+## GitHub Pages
+
+Changes to `website/` on `main` publish automatically to [Ryu3D on GitHub Pages](https://tanmaysinghx.github.io/Ryu3D/). The **Deploy website to GitHub Pages** workflow tests the app, builds it and deploys the contents of `dist/ryu3d/browser/`. You can also run the workflow manually from the Actions tab.
+
 ## Product documentation
 
 Use **Docs** in the main navigation to open the native Angular manual. The installation page is at [localhost:4200/#/docs/installation](http://localhost:4200/#/docs/installation). Each guide has its own bookmarkable URL and works on a static host under a subdirectory. Chapter metadata and article templates live in `src/app/docs/`.
