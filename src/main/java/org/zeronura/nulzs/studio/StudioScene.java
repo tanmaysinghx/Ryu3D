@@ -137,7 +137,7 @@ final class StudioScene extends Scene {
 
     private final java.util.ArrayDeque<Dialog> dialogs = new java.util.ArrayDeque<>();
     private final AppUpdater updater = new AppUpdater();
-    private UpdateChecker.ReleaseInfo availableUpdate;
+    private final StudioUpdateChecks updateChecks = new StudioUpdateChecks();
     private String status;
     private boolean statusError;
     private double statusTime;
@@ -368,23 +368,14 @@ final class StudioScene extends Scene {
         prefs.save();
         openStartingScene();
         if (!TermsAgreement.isAccepted()) {
-            showTermsDialog(() -> checkUpdatesOnStart());
+            showTermsDialog(this::startUpdatePolling);
         } else {
-            checkUpdatesOnStart();
+            startUpdatePolling();
         }
     }
 
-    private void checkUpdatesOnStart() {
-        if (UpdateChecker.isAutoCheckEnabled()) {
-            UpdateChecker.checkAsync(false, result -> mainThread.add(() -> {
-                if (result.updateAvailable() != null) {
-                    availableUpdate = result.updateAvailable();
-                    if (dialogs.isEmpty()) {
-                        showUpdateDialog(availableUpdate);
-                    }
-                }
-            }));
-        }
+    private void startUpdatePolling() {
+        if (UpdateChecker.isAutoCheckEnabled()) updateChecks.startPolling(System.nanoTime());
     }
 
     private void openStartingScene() {
@@ -468,7 +459,9 @@ final class StudioScene extends Scene {
 
     @Override
     protected void onUpdate(float dt) {
-        performance.frame(System.nanoTime());
+        long now = System.nanoTime();
+        performance.frame(now);
+        if (updateChecks.begin(now, false)) fetchStudioUpdate();
         for (Runnable task; (task = mainThread.poll()) != null; ) {
             task.run();
         }
@@ -704,7 +697,19 @@ final class StudioScene extends Scene {
         for (TopMenu menu : topMenus) {
             menuWidth += ui.width(menu.title()) + 18f;
         }
-        boolean compact = x + menuWidth + 6f > menuBar.width();
+        UpdateChecker.ReleaseInfo update = updateChecks.notice();
+        String updateLabel = update == null ? "" : "Update available · " + update.tag();
+        float end = menuBar.width() - 8f;
+        if (update != null) {
+            float available = end - x - ui.width(allMenus.title()) - 24f;
+            float width = Math.min(ui.width(updateLabel, Theme.SMALL_SCALE) + 42f, available);
+            if (width >= 64f) {
+                Rect notice = new Rect(end - width, menuBar.y() + 2f, width, menuBar.height() - 4f);
+                drawUpdateNotice(update, updateLabel, notice);
+                end = notice.x() - 6f;
+            }
+        }
+        boolean compact = x + menuWidth > end;
         List<TopMenu> visibleMenus = compact ? List.of(allMenus) : topMenus;
         boolean anyOpen = visibleMenus.stream().anyMatch(menu -> ui.popupOpen(menu.id()));
         for (TopMenu menu : visibleMenus) {
@@ -733,8 +738,8 @@ final class StudioScene extends Scene {
         }
         String name = project.name();
         float badgeWidth = Math.min(172f, ui.width(name, Theme.SMALL_SCALE) + 18f);
-        if (x + badgeWidth + 8f <= menuBar.width()) {
-            Rect badge = new Rect(menuBar.width() - badgeWidth - 8f, menuBar.y() + 4f, badgeWidth, menuBar.height() - 8f);
+        if (x + badgeWidth <= end) {
+            Rect badge = new Rect(end - badgeWidth, menuBar.y() + 4f, badgeWidth, menuBar.height() - 8f);
             if (ui.hover(badge)) {
                 ui.gui.rounded(badge, Theme.RADIUS, Theme.HOVER);
             }
@@ -745,6 +750,20 @@ final class StudioScene extends Scene {
             ui.tooltip("projectBadge", badge, "Open another project");
         }
         ui.hline(0f, menuBar.y() + menuBar.height() - 1f, menuBar.width(), Theme.BORDER);
+    }
+
+    private void drawUpdateNotice(UpdateChecker.ReleaseInfo release, String label, Rect bounds) {
+        float side = bounds.height();
+        Rect details = new Rect(bounds.x(), bounds.y(), bounds.width() - side, side);
+        Rect dismiss = new Rect(details.x() + details.width(), bounds.y(), side, side);
+        ui.gui.rounded(bounds, Theme.RADIUS, Theme.CONTROL_ACTIVE);
+        ui.textCentered(ui.fit(label, details.width() - 10f, Theme.SMALL_SCALE), details, Theme.SMALL_SCALE, Theme.ACCENT);
+        ui.tooltip("menuUpdate", details, "View release notes for Ryu3D " + release.tag());
+        if (ui.clicked("menuUpdate", details)) showUpdateDialog(release);
+        ui.vline(dismiss.x(), dismiss.y() + 4f, side - 8f, Theme.DIVIDER);
+        if (ui.iconButton("dismissUpdate", Icon.CLOSE, dismiss, "Dismiss this version for this session", false)) {
+            updateChecks.dismiss(release);
+        }
     }
 
     // --- Toolbar ------------------------------------------------------------------------------------------------
@@ -1206,19 +1225,6 @@ final class StudioScene extends Scene {
         ui.fill(statusBar, playing ? Theme.PLAYING_TINT : Theme.MENU_BAR);
         ui.hline(0f, statusBar.y(), statusBar.width(), Theme.BORDER);
         float end = statusBar.width() - 4f;
-        if (availableUpdate != null) {
-            String updateLabel = "Update " + availableUpdate.tag();
-            float uw = ui.width(updateLabel, Theme.SMALL_SCALE) + Theme.SMALL_ICON_SIZE + 20f;
-            Rect ur = new Rect(end - uw, statusBar.y() + 2f, uw, statusBar.height() - 4f);
-            ui.gui.rounded(ur, 3f, ui.hover(ur) ? Theme.ACCENT.lerp(Color.WHITE, 0.12f) : Theme.CONTROL_ACTIVE);
-            Icon.UP.drawInRow(ui, ur.x() + 6f, ur, Theme.SMALL_ICON_SIZE, Theme.ACCENT);
-            ui.textIn(updateLabel, ur, ur.x() + 10f + Theme.SMALL_ICON_SIZE, Theme.SMALL_SCALE, Theme.TEXT_BRIGHT);
-            ui.tooltip("statusUpdate", ur, "Ryu3D " + availableUpdate.tag() + " is available — click to view release notes and update");
-            if (ui.clicked("statusUpdate", ur)) {
-                showUpdateDialog(availableUpdate);
-            }
-            end = ur.x() - 4f;
-        }
         String fps = performance.rateLabel();
         end = statusAction("statusFrames", Icon.PERFORMANCE, fps, end, Theme.MENU_ICON, Tray.PERFORMANCE);
         int errors = console.errors();
@@ -3923,7 +3929,12 @@ final class StudioScene extends Scene {
 
     private void checkForUpdatesNow() {
         status("Checking GitHub for updates...", false);
-        UpdateChecker.checkAsync(true, result -> mainThread.add(() -> {
+        if (updateChecks.begin(System.nanoTime(), true)) fetchStudioUpdate();
+    }
+
+    private void fetchStudioUpdate() {
+        UpdateChecker.checkAsync(false, result -> mainThread.add(() -> {
+            if (!updateChecks.finish(result)) return;
             if (result.error() != null) {
                 status("Update check failed: " + result.error(), true);
                 dialog(Dialog.question("Update Check Failed",
@@ -3931,9 +3942,9 @@ final class StudioScene extends Scene {
                         List.of("Close"), 0, ignored -> {}));
                 return;
             }
-            if (result.updateAvailable() != null) {
-                availableUpdate = result.updateAvailable();
-                showUpdateDialog(availableUpdate);
+            // An explicit Help menu check also shows releases the user previously skipped.
+            if (result.latest() != null && EngineVersion.isNewer(result.latest().version(), EngineVersion.current())) {
+                showUpdateDialog(result.latest());
             } else {
                 String latest = result.latest() == null ? EngineVersion.current() : result.latest().version();
                 status("Ryu3D is up to date (v" + EngineVersion.current() + ")", false);
@@ -4063,7 +4074,7 @@ final class StudioScene extends Scene {
                     int pressed = buttons(ui, content, List.of("Skip Version", "Later", "Update & Restart"), 2);
                     if (pressed == 0) {
                         UpdateChecker.skipVersion(release.version());
-                        availableUpdate = null;
+                        updateChecks.dismiss(release);
                         close();
                     } else if (pressed == 1) {
                         close();
