@@ -1,0 +1,123 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (without leading 'v', e.g. 0.1.0)"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark as pre-release"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release version and tag
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ inputs.version }}"
+            VERSION="${VERSION#v}"
+            TAG="v${VERSION}"
+            PRERELEASE="${{ inputs.prerelease }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+            if [[ "$VERSION" == *-* ]]; then
+              PRERELEASE="true"
+            else
+              PRERELEASE="false"
+            fi
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Set Maven project version
+        run: mvn -B versions:set -DnewVersion="${{ steps.meta.outputs.version }}" -DgenerateBackupPoms=false
+
+      - name: Build, test, and package
+        run: mvn -B clean package
+
+      - name: Prepare versioned release artifacts
+        shell: bash
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          mkdir -p dist/bundle/ryu3d-${VERSION}
+
+          cp "target/nulzs-game-engine-${VERSION}.jar" "dist/ryu3d-${VERSION}.jar"
+          cp "target/nulzs-game-engine-${VERSION}-sources.jar" "dist/ryu3d-${VERSION}-sources.jar"
+
+          cp "dist/ryu3d-${VERSION}.jar" "dist/bundle/ryu3d-${VERSION}/"
+          cp "dist/ryu3d-${VERSION}-sources.jar" "dist/bundle/ryu3d-${VERSION}/"
+          cp pom.xml engine README.md "dist/bundle/ryu3d-${VERSION}/"
+          cp -R assets "dist/bundle/ryu3d-${VERSION}/assets"
+
+          (cd dist/bundle && zip -rq "../ryu3d-${VERSION}-sdk.zip" "ryu3d-${VERSION}")
+          (cd dist/bundle && tar -czf "../ryu3d-${VERSION}-sdk.tar.gz" "ryu3d-${VERSION}")
+
+          (cd dist && sha256sum "ryu3d-${VERSION}.jar" "ryu3d-${VERSION}-sources.jar" "ryu3d-${VERSION}-sdk.zip" "ryu3d-${VERSION}-sdk.tar.gz" > SHA256SUMS.txt)
+          ls -lh dist/
+
+      - name: Create and push git tag (workflow_dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          if ! git rev-parse "$TAG" >/dev/null 2>&1; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" -m "Ryu3D ${TAG}"
+            git push origin "$TAG"
+          fi
+
+      - name: Upload release artifacts to workflow run
+        uses: actions/upload-artifact@v4
+        with:
+          name: ryu3d-${{ steps.meta.outputs.version }}
+          path: |
+            dist/ryu3d-*.jar
+            dist/ryu3d-*.zip
+            dist/ryu3d-*.tar.gz
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Ryu3D ${{ steps.meta.outputs.tag }}
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          generate_release_notes: true
+          files: |
+            dist/ryu3d-${{ steps.meta.outputs.version }}.jar
+            dist/ryu3d-${{ steps.meta.outputs.version }}-sources.jar
+            dist/ryu3d-${{ steps.meta.outputs.version }}-sdk.zip
+            dist/ryu3d-${{ steps.meta.outputs.version }}-sdk.tar.gz
+            dist/SHA256SUMS.txt
