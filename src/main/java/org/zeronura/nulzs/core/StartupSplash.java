@@ -66,7 +66,7 @@ final class StartupSplash {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         gui.beginOverlay(width, height);
         try {
-            drawReveal(gui, outline, message, (float) (progress * DURATION_SECONDS));
+            drawReveal(gui, outline, message, progress);
         } finally {
             gui.endOverlay();
             if (!culling) {
@@ -75,7 +75,8 @@ final class StartupSplash {
         }
     }
 
-    private static void drawReveal(Gui gui, Texture outline, String message, float seconds) {
+    private static void drawReveal(Gui gui, Texture outline, String message, float progress) {
+        float seconds = (float) (progress * DURATION_SECONDS);
         float unit = Math.min(gui.width() / WIDTH, gui.height() / HEIGHT);
         float settle = ease(0.15f, 4.5f, seconds);
         float size = (183f - 9f * settle) * unit;
@@ -97,6 +98,9 @@ final class StartupSplash {
             gui.text(label, margin, gui.height() - margin - gui.textHeight(statusScale), statusScale,
                     STATUS.withAlpha(statusOpacity));
         }
+
+        float barHeight = 2f * unit;
+        gui.rect(0f, gui.height() - barHeight, gui.width() * progress, barHeight, Color.WHITE);
     }
 
     /** A soft sweep picks out the linework of the original transparent dragon. */

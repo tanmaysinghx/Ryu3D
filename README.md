@@ -88,7 +88,7 @@ The **Project Hub** lists your projects, launches or opens them in the editor, c
 +--------------------------------------------------------------+-----------------+
 ```
 
-**3D model references.** Place a model from the Project tray or select it in a Model3D component. Rename the model or move its folder in the Project tray to preserve scene and prefab references. Existing path-based scenes can resolve the previous path and acquire the stable ID on save. For multi-file models, move the containing folder so external buffers and textures keep their relative paths.
+**3D model references.** Place a model from the Project tray or select it in a Model3D component. Select the model file and open **Inspector > Used By** to see which entities use it, including unsaved edits in the current scene. Click a row to open its scene and select the entity. Rename the model or move its folder in the Project tray to preserve scene and prefab references. Existing path-based scenes can resolve the previous path and acquire the stable ID on save. For multi-file models, move the containing folder so external buffers and textures keep their relative paths.
 
 **Scene prefabs.** Right-click an entity in the Hierarchy and choose **Save as Prefab**.
 Drag the resulting file from the Project tray into a scene, or choose **Add to Scene** in the Inspector.

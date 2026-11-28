@@ -252,6 +252,14 @@ public class Window {
         glfwSetCursor(handle, cursor);
     }
 
+    public void setResizable(boolean resizable) {
+        glfwSetWindowAttrib(handle, GLFW_RESIZABLE, resizable ? GLFW_TRUE : GLFW_FALSE);
+    }
+
+    public boolean isResizable() {
+        return glfwGetWindowAttrib(handle, GLFW_RESIZABLE) == GLFW_TRUE;
+    }
+
     /** Fills the screen with the window, keeping its title bar. */
     public void maximize() {
         if (isFullscreen()) {

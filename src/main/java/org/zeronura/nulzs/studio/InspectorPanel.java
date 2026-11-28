@@ -1323,7 +1323,7 @@ final class InspectorPanel {
                     studio.dropAsset(file, studio.viewport.spawnPoint(), null);
                 }
                 y += 36f;
-                if (kind == AssetKind.PREFAB) assetUsages(ui, file.toAbsolutePath().normalize(), kind);
+                assetUsages(ui, file.toAbsolutePath().normalize(), kind);
             }
             case IMAGE -> {
                 String path = studio.assetPath(file);
@@ -1415,7 +1415,7 @@ final class InspectorPanel {
             Rect row = new Rect(left, y, width, Theme.ROW);
             if (visible(y, row.height())) {
                 if (ui.hover(row)) ui.gui.rounded(row, Theme.RADIUS, Theme.HOVER);
-                Icon icon = kind == AssetKind.PREFAB ? kind.icon() : Icon.SPRITE;
+                Icon icon = kind == AssetKind.IMAGE ? Icon.SPRITE : kind.icon();
                 icon.drawInRow(ui, left + 14f, row, Theme.SMALL_ICON_SIZE, Theme.MENU_ICON);
                 String badge = use.overrides() == 0 ? "" : use.overrides() + (use.overrides() == 1 ? " override" : " overrides");
                 float badgeWidth = badge.isEmpty() ? 0f : ui.width(badge, Theme.SMALL_SCALE) + 8f;
@@ -1432,7 +1432,11 @@ final class InspectorPanel {
             y += row.height();
         }
         if (results.searching() || (results.uses().isEmpty() && results.unreadable().isEmpty())) {
-            String empty = kind == AssetKind.PREFAB ? "No linked instances." : "No sprites use this image.";
+            String empty = switch (kind) {
+                case PREFAB -> "No linked instances.";
+                case MODEL -> "No entities use this model.";
+                default -> "No sprites use this image.";
+            };
             ui.text(results.searching() ? "Searching scenes..." : empty, left + 4f, y, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
             y += 22f;
         }

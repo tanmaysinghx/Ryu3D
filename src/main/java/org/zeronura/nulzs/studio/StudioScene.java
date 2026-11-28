@@ -2636,7 +2636,7 @@ final class StudioScene extends Scene {
     void revealAssetUsage(AssetUsages.Use use, Path asset, AssetKind kind) {
         java.util.function.Predicate<Entity> matches = kind == AssetKind.PREFAB
                 ? e -> PrefabUsages.matches(e, engine().assets(), asset) && e.prefabLink().root() != use.detached()
-                : e -> AssetUsages.usesImage(e, asset, engine().assets());
+                : e -> AssetUsages.usesAsset(e, asset, engine().assets(), kind);
         Runnable select = () -> {
             Entity entity = doc.byId.get(use.id());
             if (use.id().isEmpty()) {

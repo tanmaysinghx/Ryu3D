@@ -41,12 +41,25 @@ public final class ProjectHub implements Game {
     }
 
     @Override
-    public void start(Engine engine) {
+    public void configureWindow(Engine engine) {
+        engine.settings().setFullscreen(false);
+        engine.settings().setWindowSize(hubConfig.width(), hubConfig.height());
+        engine.applySettings();
         if (!System.getProperty("engine.window", "").matches("\\d+x\\d+")) {
             engine.window().fitPrimaryWorkArea(hubConfig.width(), hubConfig.height());
         }
+        engine.window().setResizable(false);
+    }
+
+    @Override
+    public void start(Engine engine) {
         engine.setLauncher(this, hubConfig);
         engine.scenes().set(new HubScene());
+    }
+
+    @Override
+    public void stop(Engine engine) {
+        engine.window().setResizable(true);
     }
 
     private final class HubScene extends Scene {
@@ -547,7 +560,7 @@ public final class ProjectHub implements Game {
                     {"./engine new MyGame", "Create a new project"},
                     {"./engine run MyGame", "Compile and launch"},
                     {"./engine hub", "Open Project Hub"},
-                    {"F3 / F11", "Stats / Fullscreen"},
+                    {"F3", "Show stats"},
                     {"F12", "Take screenshot"},
             };
             float y = panel.y() + headerH + 16f;

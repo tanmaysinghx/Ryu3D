@@ -269,7 +269,7 @@ public final class Engine {
         if (input.isKeyPressed(Key.F3)) {
             settings.setShowFps(!settings.showFps());
         }
-        if (input.isKeyPressed(Key.F11)) {
+        if (input.isKeyPressed(Key.F11) && window.isResizable()) {
             // Through the settings, so the options screen and the next launch agree with the key.
             settings.setFullscreen(!window.isFullscreen());
             applySettings();
