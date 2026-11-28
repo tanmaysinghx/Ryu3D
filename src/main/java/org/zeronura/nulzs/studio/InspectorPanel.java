@@ -152,7 +152,8 @@ final class InspectorPanel {
 
     private boolean prefab(Ui ui, SceneDocument doc, Entity member) {
         if (!section(ui, "prefabInstance", "Prefab Instance", AssetKind.PREFAB.icon(), null, null, null)) return false;
-        String source = member.prefabLink().asset();
+        Path current = studio.engine().assets().resolvePrefab(member.prefabLink().reference());
+        String source = current == null ? member.prefabLink().asset() : studio.assetPath(current);
         Rect sourceRow = new Rect(left, y, width, Theme.ROW);
         ui.textIn(ui.fit(source, width - 4f, Theme.SMALL_SCALE), sourceRow, left + 2f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
         ui.tooltip("prefabSource", sourceRow, source);

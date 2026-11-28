@@ -20,21 +20,21 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-/** Project-local texture identities and the previous relative paths that legacy scenes can still use. */
-final class TextureReferences {
+/** Project-local image and prefab identities and the previous relative paths that legacy scenes can still use. */
+final class ProjectAssetReferences {
 
     private static final String PREFIX = "asset:";
     private static final String SUFFIX = ".nulzs-asset";
     private static final Set<String> EXTENSIONS = Set.of("png", "jpg", "jpeg", "bmp", "tga", "gif", "hdr", "psd");
 
     private record Metadata(UUID id, List<String> paths, boolean pixelArt) {}
-    private record Index(Map<String, Path> ids, Map<String, Path> paths) {}
+    private record Index(Map<String, Path> ids, Map<String, Path> paths, Map<Path, String> fileIds, Map<String, List<Path>> prefabAliases) {}
 
     private final Path root;
     private Index index;
     private final Map<Path, Boolean> pixelArtByFile = new HashMap<>();
 
-    TextureReferences(Path root) {
+    ProjectAssetReferences(Path root) {
         this.root = root == null ? null : root.toAbsolutePath().normalize();
     }
 
@@ -59,6 +59,37 @@ final class TextureReferences {
         pixelArtByFile.clear();
     }
 
+    static boolean isPrefab(Path file) {
+        return file != null && file.getFileName() != null
+                && file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".prefab");
+    }
+
+    List<Path> prefabCandidates(String reference) {
+        if (reference == null || root == null) return List.of();
+        if (isReference(reference)) {
+            Path file = resolveId(reference);
+            return isPrefab(file) ? List.of(file) : List.of();
+        }
+        Path relative;
+        try {
+            relative = Path.of(reference).normalize();
+        } catch (java.nio.file.InvalidPathException e) {
+            return List.of();
+        }
+        Path file = root.resolve(relative).normalize();
+        if (relative.isAbsolute() || !isPrefab(relative) || !insideProject(file) || crossesSymbolicLink(file)) return List.of();
+        List<Path> previous = index().prefabAliases.getOrDefault(portable(relative), List.of());
+        if (!Files.isRegularFile(file)) return previous;
+        if (previous.isEmpty()) return List.of(file);
+        List<Path> candidates = new ArrayList<>(previous);
+        candidates.add(file);
+        return candidates;
+    }
+
+    String knownId(Path file) {
+        return index().fileIds.get(file);
+    }
+
     boolean pixelArt(Path file) {
         if (file == null || !insideProject(file)) return false;
         return pixelArtByFile.computeIfAbsent(file, path -> {
@@ -74,7 +105,7 @@ final class TextureReferences {
     }
 
     void setPixelArt(Path file, boolean pixelArt) throws IOException {
-        if (file == null || !managedTexture(file)) {
+        if (file == null || isPrefab(file) || !managedAsset(file)) {
             throw new IOException("Choose an image inside the project assets folder.");
         }
         remember(file, pixelArt);
@@ -82,7 +113,7 @@ final class TextureReferences {
     }
 
     String track(Path file, String original) throws IOException {
-        if (!managedTexture(file)) {
+        if (!managedAsset(file)) {
             return original;
         }
         Metadata metadata = remember(file);
@@ -99,22 +130,22 @@ final class TextureReferences {
             throw new FileAlreadyExistsException(to.toString());
         }
         if (Files.isDirectory(from, LinkOption.NOFOLLOW_LINKS)) {
-            List<Path> textures;
+            List<Path> tracked;
             try (Stream<Path> files = Files.walk(from)) {
-                textures = files.filter(this::managedTexture).toList();
+                tracked = files.filter(this::managedAsset).toList();
             } catch (UncheckedIOException e) {
                 throw e.getCause();
             }
-            if (!textures.isEmpty()) {
+            if (!tracked.isEmpty()) {
                 requireIndexedPath(to);
-                for (Path file : textures) {
+                for (Path file : tracked) {
                     remember(file);
                 }
             }
             Files.move(from, to);
-        } else if (managedTexture(from)) {
+        } else if (managedAsset(from)) {
             requireIndexedPath(to);
-            moveTexture(from, to);
+            moveTrackedFile(from, to);
         } else {
             Files.move(from, to);
         }
@@ -128,7 +159,7 @@ final class TextureReferences {
         refresh();
     }
 
-    private void moveTexture(Path from, Path to) throws IOException {
+    private void moveTrackedFile(Path from, Path to) throws IOException {
         remember(from);
         Path oldMetadata = sidecar(from);
         Path newMetadata = sidecar(to);
@@ -164,13 +195,13 @@ final class TextureReferences {
         return root != null && file.startsWith(root) && !file.equals(root);
     }
 
-    private boolean managedTexture(Path file) {
+    private boolean managedAsset(Path file) {
         if (!insideProject(file) || !Files.isRegularFile(file) || isMetadata(file) || crossesSymbolicLink(file)) {
             return false;
         }
         String name = file.getFileName().toString();
         int dot = name.lastIndexOf('.');
-        return Files.isRegularFile(sidecar(file))
+        return isPrefab(file) || Files.isRegularFile(sidecar(file))
                 || dot >= 0 && EXTENSIONS.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT));
     }
 
@@ -185,8 +216,12 @@ final class TextureReferences {
 
     private void requireIndexedPath(Path file) throws IOException {
         if (crossesSymbolicLink(file)) {
-            throw new IOException("Texture references cannot follow a move through a symbolic link: " + file);
+            throw new IOException("Asset references cannot follow a move through a symbolic link: " + file);
         }
+    }
+
+    static boolean hasMetadata(Path file) {
+        return Files.exists(sidecar(file), LinkOption.NOFOLLOW_LINKS);
     }
 
     private static Path sidecar(Path file) {
@@ -199,7 +234,7 @@ final class TextureReferences {
 
     private Metadata remember(Path file, Boolean pixelArt) throws IOException {
         if (!file.toRealPath().startsWith(root.toRealPath())) {
-            throw new IOException("Texture is outside the project asset folder: " + file);
+            throw new IOException("Asset is outside the project asset folder: " + file);
         }
         Path sidecar = sidecar(file);
         String relative = portable(root.relativize(file));
@@ -225,7 +260,7 @@ final class TextureReferences {
     }
 
     private static Metadata read(Path sidecar) throws IOException {
-        if (Files.isSymbolicLink(sidecar)) throw new IOException("Cannot use symbolic link as texture metadata: " + sidecar);
+        if (Files.isSymbolicLink(sidecar)) throw new IOException("Cannot use symbolic link as asset metadata: " + sidecar);
         try {
             var json = Json.parseObject(Files.readString(sidecar));
             UUID id = UUID.fromString(Json.string(json, "id", ""));
@@ -239,15 +274,20 @@ final class TextureReferences {
             }
             return new Metadata(id, List.copyOf(paths), Json.bool(json, "spritePixelArt", false));
         } catch (IllegalArgumentException e) {
-            throw new IOException("Invalid texture metadata " + sidecar, e);
+            throw new IOException("Invalid asset metadata " + sidecar, e);
         }
     }
 
     private static void write(Path sidecar, Metadata metadata, boolean replace) throws IOException {
         Path temporary = Files.createTempFile(sidecar.getParent(), ".nulzs-asset-", ".saving");
         try {
-            Files.writeString(temporary, Json.pretty(Map.of("id", metadata.id().toString(), "paths", metadata.paths(),
-                    "spritePixelArt", metadata.pixelArt())));
+            Map<String, Object> fields = new java.util.LinkedHashMap<>();
+            fields.put("id", metadata.id().toString());
+            fields.put("paths", metadata.paths());
+            if (!sidecar.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".prefab" + SUFFIX)) {
+                fields.put("spritePixelArt", metadata.pixelArt());
+            }
+            Files.writeString(temporary, Json.pretty(fields));
             if (replace) {
                 try {
                     Files.move(temporary, sidecar, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -268,11 +308,12 @@ final class TextureReferences {
         }
         Map<String, Path> ids = new HashMap<>();
         Map<String, Path> paths = new HashMap<>();
+        Map<String, List<Path>> prefabAliases = new HashMap<>();
         if (root != null && Files.isDirectory(root)) {
             Set<String> duplicateIds = new HashSet<>();
             Set<String> duplicatePaths = new HashSet<>();
             try (Stream<Path> files = Files.walk(root)) {
-                files.filter(TextureReferences::isMetadata).filter(Files::isRegularFile).forEach(sidecar -> {
+                files.filter(ProjectAssetReferences::isMetadata).filter(Files::isRegularFile).forEach(sidecar -> {
                     String name = sidecar.getFileName().toString();
                     if (name.length() == SUFFIX.length()) {
                         return;
@@ -286,18 +327,23 @@ final class TextureReferences {
                         indexEntry(ids, duplicateIds, PREFIX + metadata.id(), image);
                         for (String path : metadata.paths()) {
                             indexEntry(paths, duplicatePaths, path, image);
+                            if (isPrefab(image) && !path.equals(portable(root.relativize(image)))) {
+                                prefabAliases.computeIfAbsent(path, ignored -> new ArrayList<>()).add(image);
+                            }
                         }
                     } catch (IOException e) {
                         System.err.println("[Assets] " + e.getMessage());
                     }
                 });
             } catch (IOException | UncheckedIOException e) {
-                System.err.println("[Assets] Could not index textures in " + root + ": " + e.getMessage());
+                System.err.println("[Assets] Could not index assets in " + root + ": " + e.getMessage());
             }
             duplicateIds.forEach(ids::remove);
             duplicatePaths.forEach(paths::remove);
         }
-        index = new Index(ids, paths);
+        Map<Path, String> fileIds = new HashMap<>();
+        ids.forEach((id, file) -> fileIds.put(file, id));
+        index = new Index(ids, paths, fileIds, prefabAliases);
         return index;
     }
 

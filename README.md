@@ -90,7 +90,10 @@ The **Project Hub** lists your projects, launches or opens them in the editor, c
 
 **Scene prefabs.** Right-click an entity in the Hierarchy and choose **Save as Prefab**.
 Drag the resulting file from the Project tray into a scene, or choose **Add to Scene** in the Inspector.
-The original and each new placement link to the project-relative prefab path. Each placement has its own
+The original and each new placement link to a stable prefab ID. Renaming a prefab or moving its folder
+in the Project tray preserves its instances, overrides, and **Used By** results across scenes.
+When moving files outside the editor, keep the adjacent `.nulzs-asset` sidecar with the prefab and refresh
+the Project tray. Existing path-based links upgrade when the scene is saved. Each placement has its own
 entity IDs and internal wiring. Undo removes the whole placement in one step.
 
 Select a linked entity or child to see its **Prefab Instance** section. **Apply to Prefab** writes that member’s
@@ -115,7 +118,7 @@ remain independent. If a source file is unavailable, the scene opens with its la
 | **Inspector** | Entity name, tags, transform, and every component's public fields (sliders, enums, color picker, asset pickers, entity references, signals) plus **Add Component** |
 | **Connections** | Visual node graph of entity references, parent-child links, and wired `Signal` callbacks |
 | **Code Editor** | Multi-tab script editor with Java syntax highlighting, line numbers, auto-indent, `Ctrl+/` comments, `Ctrl+F` find, and inline compile error underlines |
-| **Project** | Folder tree + thumbnail/list browser with search, drag-and-drop into scenes/fields, and `.nulzs-asset` sidecar management for stable sprite texture IDs |
+| **Project** | Folder tree + thumbnail/list browser with search, drag-and-drop into scenes/fields, and `.nulzs-asset` sidecar management for stable image and prefab IDs |
 | **Console & Problems** | Filterable logs and diagnostics; click any `File.java:12` location to jump straight to that line |
 | **Performance** | Live 120-frame interval graph, mean/peak frame time, and JVM heap readout (click the FPS readout in the status bar to open) |
 

@@ -85,7 +85,7 @@ final class SceneDocument {
     }
 
     private void buildWithPrefabUpdates(Map<String, Object> json) {
-        var updates = PrefabLinks.refresh(json, assetRoot(), catalog.loader(), null);
+        var updates = PrefabLinks.refresh(json, engine.assets(), catalog.loader(), null);
         build(json);
         if (!updates.problems().isEmpty()) {
             problems = new ArrayList<>(problems);
@@ -100,7 +100,7 @@ final class SceneDocument {
     List<String> applyPrefabOverrides(Entity member) throws IOException {
         settle();
         var entry = SceneFile.serializeMember(member, this::idOf, true);
-        PrefabLinks.apply(entry, assetRoot(), catalog.loader());
+        PrefabLinks.apply(entry, engine.assets(), catalog.loader());
         return refreshPrefabs(null);
     }
 
@@ -108,7 +108,7 @@ final class SceneDocument {
         settle();
         var json = toJson();
         String id = revert == null ? null : idOf(revert);
-        var updates = PrefabLinks.refresh(json, assetRoot(), catalog.loader(), id);
+        var updates = PrefabLinks.refresh(json, engine.assets(), catalog.loader(), id);
         if (updates.changed()) {
             build(json);
             changed();
@@ -256,6 +256,7 @@ final class SceneDocument {
 
     void save(Path to) throws IOException {
         settle();
+        PrefabLinks.trackSources(scene.entities(), engine.assets());
         saveOwnFiles(scene.entities());
         Map<Sprite2D, String> previous = stabilizeSpriteTextures(scene.entities());
         try {
@@ -477,7 +478,7 @@ final class SceneDocument {
         saveOwnFiles(tree);
         var previous = stabilizeSpriteTextures(tree);
         try {
-            ScenePrefab.save(file, root, treeIds, prefabPath(file), catalog.loader());
+            ScenePrefab.save(file, root, treeIds, prefabPath(file), catalog.loader(), engine.assets());
             changed();
         } catch (IOException | RuntimeException e) {
             previous.forEach((sprite, image) -> sprite.image = image);
@@ -486,7 +487,7 @@ final class SceneDocument {
     }
 
     void placePrefab(Path file, Vector3f at) throws IOException {
-        Entity root = ScenePrefab.load(file, catalog.loader(), prefabPath(file));
+        Entity root = ScenePrefab.load(file, catalog.loader(), prefabPath(file), engine.assets());
         root.setName(uniqueName(root.name(), null));
         root.transform().position.set(at);
         settle();

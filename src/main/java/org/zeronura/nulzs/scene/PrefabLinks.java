@@ -1,5 +1,6 @@
 package org.zeronura.nulzs.scene;
 
+import org.zeronura.nulzs.core.Assets;
 import org.zeronura.nulzs.data.Json;
 
 import java.io.IOException;
@@ -18,9 +19,27 @@ import java.util.Set;
 public final class PrefabLinks {
     private PrefabLinks() {}
 
-    public record Link(String asset, String node, boolean root, Map<String, Object> base) {
+    public record Link(String asset, String node, boolean root, Map<String, Object> base, String assetId) {
+        public Link(String asset, String node, boolean root, Map<String, Object> base) {
+            this(asset, node, root, base, null);
+        }
+
+        public String reference() {
+            return assetId == null ? asset : assetId;
+        }
+
+        Link at(String path, String id) {
+            return new Link(path, node, root, base, id);
+        }
+
         Map<String, Object> json() {
-            return Map.of("asset", asset, "node", node, "root", root, "base", base);
+            Map<String, Object> json = new LinkedHashMap<>();
+            json.put("asset", asset);
+            if (assetId != null) json.put("assetId", assetId);
+            json.put("node", node);
+            json.put("root", root);
+            json.put("base", base);
+            return json;
         }
     }
 
@@ -29,7 +48,7 @@ public final class PrefabLinks {
         var link = Json.object(entity, "prefab");
         if (!(link.get("asset") instanceof String asset) || !(link.get("node") instanceof String node)
                 || !(link.get("base") instanceof Map<?, ?>)) return null;
-        return new Link(asset, node, Boolean.TRUE.equals(link.get("root")), Json.object(link, "base"));
+        return new Link(asset, node, Boolean.TRUE.equals(link.get("root")), Json.object(link, "base"), Json.string(link, "assetId", null));
     }
 
     static Link link(String asset, Map<String, Object> entry, ClassLoader loader) {
@@ -113,24 +132,16 @@ public final class PrefabLinks {
         return changes;
     }
 
-    private static Path source(Path assets, String path) throws IOException {
-        Path root = assets.toAbsolutePath().normalize();
-        Path relative = Path.of(path);
-        Path file = root.resolve(relative).normalize();
-        if (relative.isAbsolute() || !file.startsWith(root) || !path.toLowerCase(java.util.Locale.ROOT).endsWith(ScenePrefab.EXTENSION)
-                || !file.toRealPath().startsWith(root.toRealPath())) {
-            throw new IOException("Invalid project prefab path: " + path);
-        }
-        return file;
-    }
-
-    private record Source(Path file, Map<String, Object> json, Map<String, Map<String, Object>> nodes) {
-        static Source open(Path assets, String path) throws IOException {
-            Path file = source(assets, path);
+    private record Source(Path file, String path, String assetId, Map<String, Object> json, Map<String, Map<String, Object>> nodes) {
+        static Source open(Assets assets, Path file) throws IOException {
+            Path root = assets.roots().getFirst().toAbsolutePath().normalize();
+            if (!file.toRealPath().startsWith(root.toRealPath())) throw new IOException("Prefab is outside the project: " + file);
             var json = ScenePrefab.read(file);
             Map<String, Map<String, Object>> nodes = new HashMap<>();
             for (var entry : Json.objects(json, "entities")) nodes.put(Json.string(entry, "id"), entry);
-            return new Source(file, json, nodes);
+            String id = assets.prefabId(file);
+            if (id == null && Assets.hasAssetMetadata(file)) throw new IOException("Missing or ambiguous asset ID: " + file);
+            return new Source(file, root.relativize(file).toString().replace('\\', '/'), id, json, nodes);
         }
 
         Map<String, Object> member(String id) throws IOException {
@@ -140,10 +151,70 @@ public final class PrefabLinks {
         }
     }
 
+    /** Load each candidate once. Member IDs disambiguate legacy links when an old filename has been reused. */
+    private static final class Sources {
+        private final Assets assets;
+        private final Map<Path, Source> files = new HashMap<>();
+        private final Map<Path, IOException> failures = new HashMap<>();
+
+        Sources(Assets assets) {
+            this.assets = assets;
+        }
+
+        Source find(Link link) throws IOException {
+            Source match = null;
+            for (Path file : assets.prefabCandidates(link.reference())) {
+                if (failures.containsKey(file)) throw failures.get(file);
+                Source source = files.get(file);
+                if (source == null) {
+                    try {
+                        source = Source.open(assets, file);
+                    } catch (IOException e) {
+                        failures.put(file, e);
+                        throw e;
+                    }
+                    files.put(file, source);
+                }
+                if (source.nodes.containsKey(link.node)) {
+                    if (match != null) throw new IOException("Ambiguous prefab link: " + link.asset);
+                    match = source;
+                }
+            }
+            if (match == null) throw new IOException("Missing prefab or member: " + link.asset);
+            return match;
+        }
+    }
+
+    /** Upgrade old links during an explicit scene save. Unavailable sources retain their baked values and links. */
+    public static void trackSources(List<Entity> entities, Assets assets) throws IOException {
+        Sources sources = new Sources(assets);
+        Map<Path, String> tracked = new HashMap<>();
+        for (Entity entity : entities) {
+            Link link = entity.prefab;
+            if (link == null || entity.isDestroyed()) continue;
+            Source source;
+            try {
+                source = sources.find(link);
+            } catch (IOException | IllegalArgumentException e) {
+                continue;
+            }
+            String id = tracked.get(source.file);
+            if (id == null) {
+                id = assets.trackPrefab(source.file);
+                tracked.put(source.file, id);
+            }
+            entity.prefab = link.at(source.path, id);
+        }
+    }
+
     /** Writes only locally changed properties into the latest source on disk. */
-    public static synchronized void apply(Map<String, Object> entry, Path assets, ClassLoader loader) throws IOException {
+    public static void apply(Map<String, Object> entry, Path assets, ClassLoader loader) throws IOException {
+        apply(entry, new Assets(List.of(assets), () -> false), loader);
+    }
+
+    public static synchronized void apply(Map<String, Object> entry, Assets assets, ClassLoader loader) throws IOException {
         Link link = read(entry);
-        Source source = Source.open(assets, link.asset);
+        Source source = new Sources(assets).find(link);
         var remote = properties(source.member(link.node), link.root, loader);
         var local = properties(entry, link.root, loader);
         for (var item : local.entrySet()) {
@@ -171,29 +242,31 @@ public final class PrefabLinks {
                 changed = true;
             }
         }
-        if (changed) entry.put("prefab", new Link(link.asset, link.node, link.root, defaults).json());
+        if (changed) entry.put("prefab", new Link(link.asset, link.node, link.root, defaults, link.assetId).json());
         return changed;
     }
 
     public record Refresh(boolean changed, List<String> problems) {}
 
     public static Refresh refresh(Map<String, Object> scene, Path assets, ClassLoader loader, String revertId) {
-        Map<String, Source> sources = new HashMap<>();
+        return refresh(scene, new Assets(List.of(assets), () -> false), loader, revertId);
+    }
+
+    public static Refresh refresh(Map<String, Object> scene, Assets assets, ClassLoader loader, String revertId) {
+        Sources sources = new Sources(assets);
         Map<String, String> errors = new LinkedHashMap<>();
         boolean changed = false;
         for (var entry : Json.objects(scene, "entities")) {
             Link link = read(entry);
             if (link == null || (revertId != null && !revertId.equals(entry.get("id")))) continue;
             try {
-                if (!sources.containsKey(link.asset)) {
-                    sources.put(link.asset, null);
-                    sources.put(link.asset, Source.open(assets, link.asset));
+                Source source = sources.find(link);
+                if (!link.asset.equals(source.path) || !Objects.equals(link.assetId, source.assetId)) {
+                    link = link.at(source.path, source.assetId);
+                    entry.put("prefab", link.json());
+                    changed = true;
                 }
-                Source source = sources.get(link.asset);
-                if (source != null) {
-                    changed |= merge(entry, link, source.member(link.node), loader,
-                            revertId != null && revertId.equals(entry.get("id")));
-                }
+                changed |= merge(entry, link, source.member(link.node), loader, revertId != null);
             } catch (IOException | IllegalArgumentException e) {
                 errors.put(link.asset, "Could not update " + link.asset + ": " + e.getMessage());
             }

@@ -1,5 +1,6 @@
 package org.zeronura.nulzs.studio;
 
+import org.zeronura.nulzs.core.Assets;
 import org.zeronura.nulzs.data.Json;
 import org.zeronura.nulzs.scene.Entity;
 import org.zeronura.nulzs.scene.PrefabLinks;
@@ -19,27 +20,25 @@ final class PrefabUsages {
 
     private record Member(String id, String name, String parent, Path asset, boolean root, int overrides) {}
 
-    private static Path asset(Path root, PrefabLinks.Link link) {
+    private static Path asset(Assets assets, PrefabLinks.Link link) {
         if (link == null) return null;
         try {
-            Path relative = Path.of(link.asset());
-            Path file = root.resolve(relative).normalize();
-            return relative.isAbsolute() || !file.startsWith(root) ? null : file;
+            return assets.resolvePrefab(link.reference());
         } catch (InvalidPathException e) {
             return null;
         }
     }
 
-    static boolean matches(Entity entity, Path root, Path target) {
-        return entity != null && !entity.isDestroyed() && target.equals(asset(root, entity.prefabLink()));
+    static boolean matches(Entity entity, Assets assets, Path target) {
+        return entity != null && !entity.isDestroyed() && target.equals(asset(assets, entity.prefabLink()));
     }
 
-    static List<AssetUsages.Use> live(Path root, Path target, SceneDocument doc) {
+    static List<AssetUsages.Use> live(Assets assets, Path target, SceneDocument doc) {
         List<Member> members = new ArrayList<>();
         for (var entity : doc.scene.entities()) {
             if (entity.isDestroyed()) continue;
             var link = entity.prefabLink();
-            boolean linked = matches(entity, root, target);
+            boolean linked = matches(entity, assets, target);
             members.add(new Member(doc.idOf(entity), entity.name(), entity.parent() == null ? null : doc.idOf(entity.parent()),
                     linked ? target : null, linked && link.root(), linked ? doc.prefabOverrides(entity).size() : 0));
         }
@@ -48,12 +47,12 @@ final class PrefabUsages {
         return results.getOrDefault(target, List.of());
     }
 
-    static void index(Path root, Path scene, List<Map<String, Object>> entities, ClassLoader loader,
+    static void index(Assets assets, Path scene, List<Map<String, Object>> entities, ClassLoader loader,
                       Map<Path, List<AssetUsages.Use>> results) {
         List<Member> members = new ArrayList<>();
         for (var entity : entities) {
             var link = PrefabLinks.read(entity);
-            Path file = asset(root, link);
+            Path file = asset(assets, link);
             members.add(new Member(Json.string(entity, "id", ""), Json.string(entity, "name", "Entity"),
                     Json.string(entity, "parent", null), file, link != null && link.root(),
                     file == null ? 0 : PrefabLinks.overrides(entity, loader).size()));

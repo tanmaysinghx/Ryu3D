@@ -76,7 +76,7 @@ final class AssetUsages implements AutoCloseable {
                 || !Objects.equals(file, cachedFile) || !asset.equals(cachedAsset)) {
             List<Use> uses = new ArrayList<>();
             if (kind == AssetKind.PREFAB) {
-                uses.addAll(PrefabUsages.live(root, asset, doc));
+                uses.addAll(PrefabUsages.live(assets, asset, doc));
             } else {
                 for (Entity entity : doc.scene.entities()) {
                     if (usesImage(entity, asset, assets)) uses.add(new Use(file, doc.idOf(entity), entity.name()));
@@ -135,10 +135,10 @@ final class AssetUsages implements AutoCloseable {
                     if (file.toString().endsWith(SceneFile.EXTENSION) && Files.isRegularFile(file)) {
                         try {
                             var saved = SceneFile.read(file);
-                            PrefabLinks.refresh(saved, root, loader, null);
+                            PrefabLinks.refresh(saved, resolver, loader, null);
                             var entities = Json.objects(saved, "entities");
                             indexImages(normalize(file), entities, resolver, images);
-                            PrefabUsages.index(root, normalize(file), entities, loader, prefabs);
+                            PrefabUsages.index(resolver, normalize(file), entities, loader, prefabs);
                         } catch (IOException | IllegalArgumentException e) {
                             unreadable.add(normalize(file));
                         }

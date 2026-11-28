@@ -3,6 +3,7 @@ package org.zeronura.nulzs.studio;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.zeronura.nulzs.core.Assets;
 import org.zeronura.nulzs.core.Engine;
 import org.zeronura.nulzs.core.EngineConfig;
 import org.zeronura.nulzs.data.Json;
@@ -215,7 +216,7 @@ class ScenePrefabTest {
         var nestedRow = new AssetUsages.Use(level, doc.idOf(nested), "Player", 2, false);
         var resolver = new org.zeronura.nulzs.core.Assets(List.of(directory), () -> false);
         var loader = getClass().getClassLoader();
-        assertEquals(List.of(originalRow, nestedRow), PrefabUsages.live(directory, asset, doc));
+        assertEquals(List.of(originalRow, nestedRow), PrefabUsages.live(resolver, asset, doc));
         var index = AssetUsages.scan(directory, resolver, loader);
         assertEquals(List.of(originalRow, nestedRow), index.prefabs().get(asset).stream()
                 .filter(use -> level.equals(use.scene())).toList());
@@ -244,6 +245,114 @@ class ScenePrefabTest {
         var updated = AssetUsages.scan(directory, resolver, loader);
         assertEquals(1, updated.prefabs().get(asset).stream()
                 .filter(use -> other.equals(use.scene()) && nestedRow.id().equals(use.id())).findFirst().orElseThrow().overrides());
+    }
+
+    @Test
+    void stableIdSurvivesFileAndFolderMovesAcrossEditorRuntimeAndUsedBy() throws IOException {
+        var author = document(null);
+        Entity player = author.createEntity("Player", null);
+        Entity hand = author.createEntity("Hand", player);
+        author.addComponent(player, new Controller()).child = hand;
+        Path prefab = directory.resolve("Player.prefab");
+        author.savePrefab(player, prefab);
+        String id = player.prefabLink().assetId();
+        assertTrue(id.startsWith("asset:"));
+        Path first = directory.resolve("First.scene");
+        author.save(first);
+        var level = document(null);
+        level.placePrefab(prefab, new Vector3f(7, 8, 9));
+        level.primary().get(Controller.class).received = 17;
+        level.changed();
+        Path second = directory.resolve("Second.scene");
+        level.save(second);
+        String savedFirst = Files.readString(first), savedSecond = Files.readString(second);
+
+        var assets = new Assets(List.of(directory), () -> false);
+        Path folder = Files.createDirectory(directory.resolve("Actors"));
+        assets.moveProjectAsset(prefab, folder.resolve("Hero.prefab"));
+        Path characters = directory.resolve("Characters");
+        assets.moveProjectAsset(folder, characters);
+        Path hero = characters.resolve("Hero.prefab");
+        assertEquals(hero, assets.resolvePrefab(id));
+        assertEquals(savedFirst, Files.readString(first));
+        assertEquals(savedSecond, Files.readString(second));
+        // The old path is free for a completely different asset.
+        var replacementDoc = document(null);
+        var replacement = replacementDoc.createEntity("NPC", null);
+        replacementDoc.savePrefab(replacement, prefab);
+        assertNotEquals(id, replacement.prefabLink().assetId());
+        assets.refreshTextureReferences();
+
+        author = document(first);
+        player = author.scene.find("Player");
+        assertEquals("Characters/Hero.prefab", player.prefabLink().asset());
+        player.get(Controller.class).speed = 5;
+        author.changed();
+        author.applyPrefabOverrides(player);
+        level = document(second);
+        var heroInstance = level.scene.find("Player");
+        assertEquals(id, heroInstance.prefabLink().assetId());
+        assertEquals(5f, heroInstance.get(Controller.class).speed);
+        assertEquals(17, heroInstance.get(Controller.class).received);
+        assertSame(heroInstance.children().getFirst(), heroInstance.get(Controller.class).child);
+        assertEquals(new Vector3f(7, 8, 9), heroInstance.transform().position);
+        var usages = AssetUsages.scan(directory, assets, getClass().getClassLoader()).prefabs();
+        assertEquals(List.of(first, second), usages.get(hero).stream().map(AssetUsages.Use::scene).toList());
+        assertEquals(List.of(0, 1), usages.get(hero).stream().map(AssetUsages.Use::overrides).toList());
+        assertFalse(usages.containsKey(prefab));
+        assertEquals(1, PrefabUsages.live(assets, hero, level).size());
+        assertTrue(level.refreshPrefabs(heroInstance).isEmpty());
+        assertEquals(0, level.scene.find("Player").get(Controller.class).received);
+        var runtime = new FileScene("Second.scene");
+        SceneHost.attach(runtime, new Engine(EngineConfig.defaults().withAssetRoots(List.of(directory))));
+        SceneHost.start(runtime);
+        assertEquals(5f, runtime.find("Player").get(Controller.class).speed);
+        assertEquals(17, runtime.find("Player").get(Controller.class).received);
+        SceneHost.detach(runtime);
+    }
+
+    @Test
+    void oldPathOnlySceneUpgradesWithoutManualRelinkingEvenWhenTheOldPathIsReused() throws IOException {
+        var doc = document(null);
+        var player = doc.createEntity("Player", null);
+        doc.addComponent(player, new Controller());
+        Path prefab = directory.resolve("Player.prefab");
+        Path scene = directory.resolve("Legacy.scene");
+        doc.savePrefab(player, prefab);
+        doc.save(scene);
+        // Reproduce a project from before prefab IDs: baked fields, only a source path, and no sidecar.
+        var json = SceneFile.read(scene);
+        var link = Json.object(Json.objects(json, "entities").getFirst(), "prefab");
+        link.remove("assetId");
+        SceneFile.write(scene, json);
+        Files.delete(directory.resolve("Player.prefab.nulzs-asset"));
+        assertNull(document(scene).scene.find("Player").prefabLink().assetId());
+        assertFalse(Assets.hasAssetMetadata(prefab));
+
+        var assets = new Assets(List.of(directory), () -> false);
+        Path renamed = directory.resolve("Hero.prefab");
+        assets.moveProjectAsset(prefab, renamed);
+        var replacementDoc = document(null);
+        replacementDoc.savePrefab(replacementDoc.createEntity("Other", null), prefab);
+        var upgraded = document(scene);
+        var instance = upgraded.scene.find("Player");
+        assertEquals("Hero.prefab", instance.prefabLink().asset());
+        assertEquals(assets.prefabId(renamed), instance.prefabLink().assetId());
+        assertNotNull(instance.prefabLink().assetId());
+        upgraded.save(scene);
+        assertEquals(instance.prefabLink().assetId(), Json.object(Json.objects(SceneFile.read(scene), "entities")
+                .getFirst(), "prefab").get("assetId"));
+
+        // A missing or duplicated stable ID must never resolve via the stored display path.
+        Path duplicate = directory.resolve("Duplicate.prefab");
+        Files.copy(renamed, duplicate);
+        Files.copy(directory.resolve("Hero.prefab.nulzs-asset"), directory.resolve("Duplicate.prefab.nulzs-asset"));
+        assertFalse(document(scene).problems.isEmpty());
+        Files.delete(renamed);
+        Files.delete(duplicate);
+        var missing = document(scene);
+        assertFalse(missing.problems.isEmpty());
+        assertThrows(IOException.class, () -> missing.applyPrefabOverrides(missing.scene.find("Player")));
     }
 
     private static void assertLocal(Entity root) {

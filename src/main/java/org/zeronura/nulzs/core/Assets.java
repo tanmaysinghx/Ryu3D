@@ -29,7 +29,7 @@ public final class Assets {
 
     private final List<Path> roots;
     private final BooleanSupplier audioAvailable;
-    private final TextureReferences textureReferences;
+    private final ProjectAssetReferences references;
     private record TextureKey(Path path, boolean tiling, boolean pixelArt, int maxSide) {}
     private final Map<TextureKey, Texture> textures = new HashMap<>();
     private final List<Texture> retiredTextures = new ArrayList<>();
@@ -43,15 +43,15 @@ public final class Assets {
     public Assets(List<Path> roots, BooleanSupplier audioAvailable) {
         this.roots = List.copyOf(roots);
         this.audioAvailable = audioAvailable;
-        textureReferences = new TextureReferences(this.roots.isEmpty() ? null : this.roots.getFirst());
+        references = new ProjectAssetReferences(this.roots.isEmpty() ? null : this.roots.getFirst());
     }
 
     /** The first existing file for {@code path} across the roots, or the path under the first root. */
     public Path resolve(String path) {
-        if (TextureReferences.isReference(path)) {
-            Path file = resolveTexture(path);
+        if (ProjectAssetReferences.isReference(path)) {
+            Path file = references.resolveId(path);
             if (file == null) {
-                throw new IllegalArgumentException("Missing texture asset " + path);
+                throw new IllegalArgumentException("Missing project asset " + path);
             }
             return file;
         }
@@ -69,8 +69,8 @@ public final class Assets {
     }
 
     public boolean exists(String path) {
-        if (TextureReferences.isReference(path)) {
-            Path file = resolveTexture(path);
+        if (ProjectAssetReferences.isReference(path)) {
+            Path file = references.resolveId(path);
             return file != null && Files.isRegularFile(file);
         }
         return Files.exists(resolve(path));
@@ -82,15 +82,16 @@ public final class Assets {
     }
 
     private Path lookupTexture(String reference) {
-        if (TextureReferences.isReference(reference)) {
-            return textureReferences.resolveId(reference);
+        if (ProjectAssetReferences.isReference(reference)) {
+            Path file = references.resolveId(reference);
+            return ProjectAssetReferences.isPrefab(file) ? null : file;
         }
         Path path = Path.of(reference);
         if (!path.isAbsolute() && !roots.isEmpty()) {
             Path local = roots.getFirst().resolve(path);
             if (!Files.isRegularFile(local)) {
-                Path moved = textureReferences.resolvePrevious(path.normalize());
-                if (moved != null) {
+                Path moved = references.resolvePrevious(path.normalize());
+                if (moved != null && !ProjectAssetReferences.isPrefab(moved)) {
                     return moved;
                 }
             }
@@ -100,31 +101,59 @@ public final class Assets {
 
     /** Turns a project texture path into a reference suitable for storing in a scene. Other paths still work. */
     public String trackTexture(String reference) throws IOException {
-        if (reference == null || reference.isBlank() || TextureReferences.isReference(reference)) {
+        if (reference == null || reference.isBlank() || ProjectAssetReferences.isReference(reference)) {
             return reference;
         }
         Path file = resolveTexture(reference);
-        return textureReferences.track(file, reference);
+        return ProjectAssetReferences.isPrefab(file) ? reference : references.track(file, reference);
+    }
+
+    /** Resolves a project prefab by stable ID or by a historical project-relative path. Read-only. */
+    public Path resolvePrefab(String reference) {
+        List<Path> files = references.prefabCandidates(reference);
+        return files.size() == 1 ? files.getFirst() : null;
+    }
+
+    /** Legacy paths can name several assets after a move and path reuse. The prefab loader checks member IDs. */
+    public List<Path> prefabCandidates(String reference) {
+        return List.copyOf(references.prefabCandidates(reference));
+    }
+
+    /** Returns an existing unambiguous ID without creating metadata. */
+    public String prefabId(Path file) {
+        return ProjectAssetReferences.isPrefab(file) ? references.knownId(file.toAbsolutePath().normalize()) : null;
+    }
+
+    /** Registers the current project-relative path and returns the prefab's stable ID. */
+    public String trackPrefab(Path file) throws IOException {
+        Path absolute = file.toAbsolutePath().normalize();
+        if (!ProjectAssetReferences.isPrefab(absolute)) throw new IOException("Expected a project prefab: " + file);
+        String id = references.track(absolute, null);
+        if (id != null && !absolute.equals(references.resolveId(id))) references.refresh();
+        if (id == null || !absolute.equals(references.resolveId(id))) {
+            throw new IOException("Missing or ambiguous prefab identity: " + file);
+        }
+        return id;
     }
 
     /** The current relative path displayed for an ID, or null if its image is missing. */
     public String textureLabel(String reference) {
-        if (!TextureReferences.isReference(reference)) {
+        if (!ProjectAssetReferences.isReference(reference)) {
             return reference;
         }
         Path file = resolveTexture(reference);
-        return file == null ? null : TextureReferences.portable(roots.getFirst().toAbsolutePath().normalize().relativize(file));
+        return file == null ? null : ProjectAssetReferences.portable(roots.getFirst().toAbsolutePath().normalize().relativize(file));
     }
 
     /** The sampling preference stored beside this image. Older textures default to smooth sampling. */
     public boolean spritePixelArt(String reference) {
-        return textureReferences.pixelArt(resolveTexture(reference));
+        return references.pixelArt(resolveTexture(reference));
     }
 
     /** Saves the sprite filter and signals existing sprites to acquire the matching cached sampler. */
     public void setSpritePixelArt(String reference, boolean pixelArt) throws IOException {
         Path file = resolveTexture(reference);
-        textureReferences.setPixelArt(file, pixelArt);
+        references.setPixelArt(file, pixelArt);
         revisions.put(file, ++revisionClock);
     }
 
@@ -133,8 +162,12 @@ public final class Assets {
         return forcePixelArt || spritePixelArt(reference) ? pixelTexture(reference) : texture(reference);
     }
 
+    public static boolean hasAssetMetadata(Path file) {
+        return ProjectAssetReferences.hasMetadata(file);
+    }
+
     public static boolean isTextureMetadata(Path file) {
-        return TextureReferences.isMetadata(file);
+        return ProjectAssetReferences.isMetadata(file);
     }
 
     /** An image for sprites and UI: clamped at its edges, smoothly filtered. */
@@ -160,7 +193,7 @@ public final class Assets {
     private Texture texture(String reference, boolean tiling, boolean pixelArt, int maxSide) {
         Path file = resolveTexture(reference);
         if (file == null) {
-            throw new IllegalArgumentException("Missing texture asset " + reference);
+            throw new IllegalArgumentException("Missing project asset " + reference);
         }
         return textures.computeIfAbsent(new TextureKey(file, tiling, pixelArt, maxSide), key -> {
             Texture texture = Texture.fromFile(key.path().toString(), key.tiling() ? GL_REPEAT : GL_CLAMP_TO_EDGE,
@@ -232,7 +265,7 @@ public final class Assets {
         Path from = source.toAbsolutePath().normalize();
         Path to = destination.toAbsolutePath().normalize();
         try {
-            textureReferences.move(from, to);
+            references.move(from, to);
             Map<TextureKey, Texture> moved = new HashMap<>();
             textures.entrySet().removeIf(entry -> {
                 TextureKey key = entry.getKey();
@@ -256,7 +289,7 @@ public final class Assets {
 
     public void removeTextureMetadata(Path deleted) throws IOException {
         try {
-            textureReferences.removeMetadata(deleted.toAbsolutePath().normalize());
+            references.removeMetadata(deleted.toAbsolutePath().normalize());
         } finally {
             refreshTextureReferences();
         }
@@ -264,7 +297,7 @@ public final class Assets {
 
     /** Refreshes locations after asset-browser changes, including externally moved sidecars. */
     public void refreshTextureReferences() {
-        textureReferences.refresh();
+        references.refresh();
         texturePaths.clear();
         locationRevision = ++revisionClock;
         textures.entrySet().removeIf(entry -> {

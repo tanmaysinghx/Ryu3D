@@ -49,7 +49,7 @@ public class FileScene extends Scene {
         ClassLoader loader = Thread.currentThread().getContextClassLoader();
         if (loader == null) loader = FileScene.class.getClassLoader();
         if (!assets().roots().isEmpty()) {
-            var refreshed = PrefabLinks.refresh(json, assets().roots().getFirst(), loader, null);
+            var refreshed = PrefabLinks.refresh(json, assets(), loader, null);
             refreshed.problems().forEach(message -> System.err.println("[FileScene] " + path + ": " + message));
         }
         loaded = SceneFile.instantiate(json, this, loader);

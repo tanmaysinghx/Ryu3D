@@ -31,6 +31,9 @@ public final class ScenePrefab {
 
     public static void save(Path file, Entity root, Map<Entity, String> treeIds, String sourceAsset,
                             ClassLoader loader, Assets assets) throws IOException {
+        if (assets != null && Assets.hasAssetMetadata(file)) {
+            throw new IOException("Asset metadata already exists for " + file.getFileName());
+        }
         List<Object> entities = new ArrayList<>();
         SceneFile.serialize(root, treeIds::get, entities);
         Path folder = file.toAbsolutePath().getParent();

@@ -2610,7 +2610,7 @@ final class StudioScene extends Scene {
 
     void revealAssetUsage(AssetUsages.Use use, Path asset, AssetKind kind) {
         java.util.function.Predicate<Entity> matches = kind == AssetKind.PREFAB
-                ? e -> PrefabUsages.matches(e, assetsRoot(), asset) && e.prefabLink().root() != use.detached()
+                ? e -> PrefabUsages.matches(e, engine().assets(), asset) && e.prefabLink().root() != use.detached()
                 : e -> AssetUsages.usesImage(e, asset, engine().assets());
         Runnable select = () -> {
             Entity entity = doc.byId.get(use.id());
@@ -3454,6 +3454,20 @@ final class StudioScene extends Scene {
         }));
     }
 
+    private void assetMoved(Path from, Path to) {
+        Path oldPath = from.toAbsolutePath().normalize();
+        Path newPath = to.toAbsolutePath().normalize();
+        assets.refresh();
+        if (doc != null && doc.file != null && doc.file.toAbsolutePath().normalize().startsWith(oldPath)) {
+            doc.file = newPath.resolve(oldPath.relativize(doc.file.toAbsolutePath().normalize()));
+        }
+        if (selectedAsset != null && selectedAsset.toAbsolutePath().normalize().startsWith(oldPath)) {
+            selectedAsset = newPath.resolve(oldPath.relativize(selectedAsset.toAbsolutePath().normalize()));
+            assets.reveal(selectedAsset);
+        }
+        if (Files.isDirectory(newPath) || AssetKind.of(newPath) == AssetKind.PREFAB) refreshLinkedPrefabs();
+    }
+
     void renameFileDialog(Path file) {
         String name = file.getFileName().toString();
         dialog(Dialog.prompt("Rename", "New name for " + name, name, text -> {
@@ -3469,11 +3483,8 @@ final class StudioScene extends Scene {
                     return;
                 }
                 engine().assets().moveProjectAsset(file, renamed);
-                assets.refresh();
-                assets.reveal(renamed);
-                if (doc != null && file.equals(doc.file)) {
-                    doc.file = renamed;
-                }
+                assetMoved(file, renamed);
+                if (selectedAsset == null || !selectedAsset.startsWith(renamed)) assets.reveal(renamed);
                 status("Renamed to " + renamed.getFileName()
                         + (AssetKind.of(file) == AssetKind.SCRIPT ? " - rename the class inside to match" : ""), false);
             } catch (IOException e) {
@@ -3547,7 +3558,7 @@ final class StudioScene extends Scene {
         }
         try {
             engine().assets().moveProjectAsset(file, target);
-            assets.refresh();
+            assetMoved(file, target);
             status("Moved " + file.getFileName() + " to " + displayPath(folder)
                     + (AssetKind.of(file) == AssetKind.SCRIPT ? " - its package line needs changing to match" : ""), false);
         } catch (IOException e) {
