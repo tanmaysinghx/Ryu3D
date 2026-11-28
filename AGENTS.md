@@ -18,6 +18,7 @@ Ryu3D is a Java 25 and LWJGL game engine with a custom 2D and 3D editor. The edi
 | Editor icon redesign | The menus, toolbar, tabs, hierarchy, asset browser, inspector, and pickers share an antialiased, optically sized icon atlas. Standard icons and controls align across panels. Blue marks focused or checked states. Scene tools and entity types use semantic tints. |
 | Editor workspace | The Scene view has a left tool shelf, a neutral editing background, and a six-sided camera compass. The Hierarchy and Inspector share a resizable right dock. The collapsible bottom dock remembers its selected tray and size. Problems shows searchable warnings and errors with source links. Performance charts the last 120 editor frames and reports frame time and JVM heap usage. |
 | Phase 1 · Asset pipeline | Sprite textures have stable IDs, move and rename support, legacy path resolution, and per-image Smooth or Pixel Art filtering in the Inspector. The image Inspector lists Sprite2D usages across project scenes, includes unsaved edits, and opens the selected entity. Further import settings and model and sound support are pending. |
+| Scene prefabs · Create and place | Save a selected entity tree as a project prefab, drag independent copies into a scene, and undo each placement. Internal entity, component and signal references stay within each copy. Linked updates and overrides are planned. |
 
 ## Updating the icons
 

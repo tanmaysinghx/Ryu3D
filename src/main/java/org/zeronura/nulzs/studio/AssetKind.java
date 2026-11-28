@@ -10,6 +10,7 @@ import java.util.Locale;
 enum AssetKind {
     FOLDER(Icon.FOLDER, "Folder", Color.rgb(0x9FAECC)),
     SCENE(Icon.SCENE, "Scene", Color.rgb(0x7FB7FF)),
+    PREFAB(Icon.MODEL, "Scene prefab", Color.rgb(0x96AEF5)),
     SCRIPT(Icon.SCRIPT, "Java script", Color.rgb(0x8DD0BA)),
     MATERIAL(Icon.SHADER, "Material", Color.rgb(0xE07FD0)),
     GEOMETRY(Icon.GEOMETRY, "Geometry nodes", Color.rgb(0x3FD6A6)),
@@ -58,6 +59,7 @@ enum AssetKind {
         String extension = extension(path);
         return switch (extension) {
             case "scene" -> SCENE;
+            case "prefab" -> PREFAB;
             case "java" -> SCRIPT;
             case "png", "jpg", "jpeg", "bmp", "tga", "gif", "hdr", "psd" -> IMAGE;
             case "glb", "gltf", "fbx", "obj", "dae", "blend", "3ds", "ply", "stl" -> MODEL;

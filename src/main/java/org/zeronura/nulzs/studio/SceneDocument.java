@@ -12,6 +12,7 @@ import org.zeronura.nulzs.scene.SavesOwnFiles;
 import org.zeronura.nulzs.scene.Scene;
 import org.zeronura.nulzs.scene.SceneFile;
 import org.zeronura.nulzs.scene.SceneHost;
+import org.zeronura.nulzs.scene.ScenePrefab;
 import org.zeronura.nulzs.scene.SceneSettings;
 
 import java.io.IOException;
@@ -209,8 +210,8 @@ final class SceneDocument {
 
     void save(Path to) throws IOException {
         settle();
-        saveOwnFiles();
-        Map<Sprite2D, String> previous = stabilizeSpriteTextures();
+        saveOwnFiles(scene.entities());
+        Map<Sprite2D, String> previous = stabilizeSpriteTextures(scene.entities());
         try {
             SceneFile.write(to, toJson());
         } catch (IOException | RuntimeException e) {
@@ -222,9 +223,9 @@ final class SceneDocument {
         saved = current;
     }
 
-    private Map<Sprite2D, String> stabilizeSpriteTextures() {
+    private Map<Sprite2D, String> stabilizeSpriteTextures(List<Entity> entities) {
         Map<Sprite2D, String> previous = new HashMap<>();
-        for (Entity entity : scene.entities()) {
+        for (Entity entity : entities) {
             for (Component component : entity.components()) {
                 if (component instanceof Sprite2D sprite) {
                     try {
@@ -243,8 +244,8 @@ final class SceneDocument {
     }
 
     /** Saves what the scene's components keep in files of their own — a map's — before the scene that names them. */
-    private void saveOwnFiles() throws IOException {
-        for (Entity entity : scene.entities()) {
+    private void saveOwnFiles(List<Entity> entities) throws IOException {
+        for (Entity entity : entities) {
             if (entity.isDestroyed()) {
                 continue;
             }
@@ -418,6 +419,42 @@ final class SceneDocument {
         selection.removeIf(Entity::isDestroyed);
         syncIds();
         changed();
+    }
+
+    void savePrefab(Entity root, Path file) throws IOException {
+        List<Entity> tree = new ArrayList<>();
+        addTree(root, tree);
+        Map<Entity, String> treeIds = new HashMap<>();
+        for (Entity entity : tree) {
+            treeIds.put(entity, idOf(entity));
+        }
+        saveOwnFiles(tree);
+        var previous = stabilizeSpriteTextures(tree);
+        try {
+            ScenePrefab.save(file, root, treeIds);
+        } finally {
+            previous.forEach((sprite, image) -> sprite.image = image);
+        }
+    }
+
+    void placePrefab(Path file, Vector3f at) throws IOException {
+        Entity root = ScenePrefab.load(file, catalog.loader());
+        root.setName(uniqueName(root.name(), null));
+        root.transform().position.set(at);
+        settle();
+        try {
+            scene.add(root);
+        } catch (RuntimeException e) {
+            root.destroy();
+            SceneHost.flushDestroyed(scene);
+            throw e;
+        }
+        List<Entity> tree = new ArrayList<>();
+        addTree(root, tree);
+        tree.forEach(this::idOf);
+        select(root);
+        changed();
+        settle();
     }
 
     /** Copies of the entities beside them, selected in their place. */
