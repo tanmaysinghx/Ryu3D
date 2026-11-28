@@ -70,6 +70,14 @@ class GameCanvasTest {
         assertEquals(List.of("scenes/Tower.scene", "restart"), loads);
     }
 
+    @Test void sceneTargetsUsePortableAssetPaths() {
+        assertEquals("scenes/Tower.scene", scenePath("scenes\\old\\..\\Tower.scene"));
+        assertEquals("scenes/Tower.scene", scenePath("scenes/./Tower.scene"));
+        assertThrows(IllegalArgumentException.class, () -> scenePath("..\\outside.scene"));
+        assertThrows(IllegalArgumentException.class, () -> scenePath("C:\\levels\\Tower.scene"));
+        assertThrows(IllegalArgumentException.class, () -> scenePath("C:Tower.scene"));
+    }
+
     private static Widget button(GameCanvas canvas, Action action) {
         return canvas.widgets.stream().filter(w -> w.kind == Kind.BUTTON && w.action == action).findFirst().orElseThrow();
     }

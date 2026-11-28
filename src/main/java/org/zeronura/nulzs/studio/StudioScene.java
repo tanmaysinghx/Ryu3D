@@ -21,6 +21,9 @@ import org.zeronura.nulzs.graphics3d.Model3D;
 import org.zeronura.nulzs.graphics3d.WearsMaterial;
 import org.zeronura.nulzs.graphics3d.Shape3D;
 import org.zeronura.nulzs.gui.Gui;
+import org.zeronura.nulzs.navigation.BakedNavMesh;
+import org.zeronura.nulzs.navigation.NavigationAgent;
+import org.zeronura.nulzs.navigation.NavigationSurface;
 import org.zeronura.nulzs.input.Key;
 import org.zeronura.nulzs.input.MouseButton;
 import org.zeronura.nulzs.input.ProjectInputActions;
@@ -1322,6 +1325,8 @@ final class StudioScene extends Scene {
                 Menu.SEPARATOR,
                 new Menu.Command(Icon.SHAPE, "3D View", () -> viewport.twoD = false).checkedWhen(() -> !viewport.twoD),
                 new Menu.Command(Icon.IMAGE, "2D View", () -> viewport.twoD = true).checkedWhen(() -> viewport.twoD),
+                new Menu.Command(Icon.PATH, "Navigation Overlay", () -> viewport.navigation.visible = !viewport.navigation.visible)
+                        .checkedWhen(() -> viewport.navigation.visible).enabledWhen(this::scene3D),
                 new Menu.Command(Icon.GRID, "Grid", () -> viewport.showGrid = !viewport.showGrid).checkedWhen(() -> viewport.showGrid),
                 new Menu.Command(Icon.MOVE, "Gizmos", () -> viewport.showGizmos = !viewport.showGizmos).checkedWhen(() -> viewport.showGizmos),
                 Menu.SEPARATOR,
@@ -1334,6 +1339,8 @@ final class StudioScene extends Scene {
                 new Menu.Command(Icon.PANELS, "Game UI Canvas...", () -> dialog(new GameCanvasDialog(doc, project.name(), assetsRoot())))
                         .enabledWhen(() -> doc != null && !playing),
                 new Menu.Command(Icon.GEAR, "Input Actions...", () -> InputActionsDialog.open(this)).enabledWhen(() -> !playing),
+                new Menu.Command(Icon.PATH, "Bake Navigation", this::bakeNavigation)
+                        .enabledWhen(() -> scene3D() && !playing),
                 new Menu.Command(Icon.PATH, "Path Tool", () -> startTool(pathTool)).checkedWhen(pathTool::drawing),
                 new Menu.Command(Icon.SHADER, "Shader Tool", this::openShaderTool).checkedWhen(this::shaderToolOpen),
                 new Menu.Command(Icon.GEOMETRY, "Geometry Nodes Tool", this::openGeometryTool).checkedWhen(this::geometryToolOpen),
@@ -1463,6 +1470,7 @@ final class StudioScene extends Scene {
                 new Menu.Command(Icon.ENTITY, "Empty Child", () -> create("Entity", doc == null ? null : doc.primary()))
                         .enabledWhen(() -> doc != null && doc.primary() != null),
                 Menu.SEPARATOR,
+                new Menu.Command(Icon.PATH, "NPC Patrol", this::createPatrol).enabledWhen(() -> scene3D() && !playing),
                 new Menu.Command(Icon.ENTITY, "Third-Person Player", this::placeStarterPlayer)
                         .enabledWhen(() -> scene3D() && !playing),
                 new Menu.Sub(Icon.SHAPE, "3D Object", () -> List.of(
@@ -1490,6 +1498,90 @@ final class StudioScene extends Scene {
                         doc.addComponent(camera, new CameraView2D());
                     }
                 }));
+    }
+
+    private NavigationSurface navigationSurface() {
+        Entity selected = doc.primary();
+        if (selected != null) {
+            NavigationSurface surface = selected.get(NavigationSurface.class);
+            if (surface != null) return surface;
+            NavigationAgent agent = selected.get(NavigationAgent.class);
+            if (agent != null && agent.surface != null) return agent.surface;
+        }
+        var surfaces = doc.scene.components(NavigationSurface.class);
+        if (!surfaces.isEmpty()) return surfaces.getFirst();
+        Entity area = doc.createEntity("Navigation Surface", null);
+        area.transform().position.set(viewport.spawnPoint());
+        return doc.addComponent(area, new NavigationSurface());
+    }
+
+    private void bakeNavigation() {
+        NavigationSurface surface = navigationSurface();
+        try {
+            surface.bake();
+            doc.changed();
+            doc.select(surface.entity());
+            selectionChanged();
+            viewport.navigation.visible = true;
+            centerTab = SCENE_TAB;
+            status("Baked navigation for " + surface.entity().name(), false);
+        } catch (IllegalArgumentException e) {
+            status("Could not bake navigation: " + e.getMessage(), true);
+        }
+    }
+
+    private void createPatrol() {
+        NavigationSurface surface = navigationSurface();
+        if (surface.mesh() == null) {
+            try {
+                surface.bake();
+                doc.changed();
+            } catch (IllegalArgumentException e) {
+                status("Could not bake navigation: " + e.getMessage(), true);
+                return;
+            }
+        }
+        viewport.navigation.visible = true;
+        centerTab = SCENE_TAB;
+        var mesh = surface.mesh();
+        Vector3f pivot = viewport.spawnPoint();
+        int first = nearestWalkable(mesh, pivot.x - 3, pivot.z);
+        int last = mesh.nearestReachableNeighbor(first, pivot.x + 3, pivot.z);
+        if (first < 0 || last < 0) {
+            doc.select(surface.entity());
+            selectionChanged();
+            status("The patrol needs connected walkable cells. Check ground and obstacles, then bake again.", true);
+            return;
+        }
+        Entity route = doc.createEntity("Patrol Route", null);
+        doc.createEntity("Point A", route).transform().position.set(mesh.center(first));
+        doc.createEntity("Point B", route).transform().position.set(mesh.center(last));
+        Entity npc = doc.createEntity("Patrol NPC", null);
+        npc.transform().position.set(mesh.center(first));
+        NavigationAgent agent = doc.addComponent(npc, new NavigationAgent());
+        agent.surface = surface;
+        agent.patrolRoute = route;
+        Entity body = doc.createEntity("Body", npc);
+        body.transform().position.y = .8f;
+        doc.addComponent(body, new Shape3D(Shape3D.Kind.CAPSULE, .6f, 1.6f, .6f, Color.rgb(0x82B7AB)));
+        doc.select(npc);
+        selectionChanged();
+        status("Created NPC patrol. Move the route points in the Scene view.", false);
+    }
+
+    private static int nearestWalkable(BakedNavMesh mesh, float x, float z) {
+        int best = -1;
+        float distance = Float.POSITIVE_INFINITY;
+        for (int i = 0; i < mesh.size(); i++) {
+            if (mesh.cell(i) != BakedNavMesh.Cell.WALKABLE) continue;
+            float dx = mesh.x(i) - x, dz = mesh.z(i) - z;
+            float d = dx * dx + dz * dz;
+            if (d < distance) {
+                distance = d;
+                best = i;
+            }
+        }
+        return best;
     }
 
     private void placeStarterPlayer() {

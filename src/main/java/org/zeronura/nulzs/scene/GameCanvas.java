@@ -107,13 +107,15 @@ public final class GameCanvas {
         return canvas;
     }
 
-    /** A load button names a scene relative to the game's assets directory. */
+    /** A load button names a scene relative to the game's assets directory, using forward slashes on every platform. */
     public static String scenePath(String target) {
-        Path path = Path.of(target.strip()).normalize();
-        if (path.isAbsolute() || path.startsWith("..") || !path.toString().endsWith(SceneFile.EXTENSION)) {
+        Path path = Path.of(target.strip().replace('\\', '/')).normalize();
+        String asset = path.toString().replace('\\', '/');
+        if (path.getRoot() != null || path.startsWith("..") || asset.matches("[A-Za-z]:.*")
+                || !asset.endsWith(SceneFile.EXTENSION)) {
             throw new IllegalArgumentException("Choose a .scene file inside the project assets folder");
         }
-        return path.toString();
+        return asset;
     }
 
     @FunctionalInterface

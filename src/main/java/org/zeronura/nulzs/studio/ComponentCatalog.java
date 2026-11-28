@@ -185,6 +185,7 @@ final class ComponentCatalog {
             case "physics" -> "Physics";
             case "audio" -> "Audio";
             case "animation" -> "Animation";
+            case "navigation" -> "Navigation";
             case "scene" -> "Scene";
             case "gui", "ui" -> "UI";
             case "terrain", "worldmap" -> "World";

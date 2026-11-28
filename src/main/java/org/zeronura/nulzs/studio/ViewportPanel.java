@@ -52,6 +52,7 @@ final class ViewportPanel {
     boolean twoD;
     boolean showGrid = true;
     boolean showGizmos = true;
+    final NavigationOverlay navigation = new NavigationOverlay();
 
     private LineRenderer3D lines;
     private Rect rect = new Rect(0, 0, 1, 1);
@@ -177,6 +178,10 @@ final class ViewportPanel {
         if (showGrid && !studio.playing()) {
             float extent = grid(camera);
             lines.draw(viewProjection, gridCentre, extent * 0.4f, extent, true);
+        }
+        if (navigation.visible) {
+            navigation.lines(lines, doc, studio.playing());
+            lines.draw(viewProjection, eye, 1e9f, 2e9f, false);
         }
         if (!studio.playing() || studio.paused()) {
             outlines(doc);
@@ -346,6 +351,7 @@ final class ViewportPanel {
         }
         if (studio.playing() && doc.scene.gameCanvas() != null) {
             doc.scene.drawGameCanvas(ui.gui, content, !studio.paused(), studio::changePlayScene);
+            if (navigation.visible && !twoD) navigation.caption(ui, content);
             ui.gui.outline(content, 1f, studio.paused() ? Theme.WARNING : Theme.PLAY);
             return;
         }
@@ -368,6 +374,8 @@ final class ViewportPanel {
         }
         ui.gui.pushClip(content);
         icons(ui, doc);
+        if (navigation.visible && !twoD && !studio.playing())
+            navigation.drawPoints(ui, view);
         if (twoD) {
             outlines2D(ui, doc);
         }
@@ -418,6 +426,7 @@ final class ViewportPanel {
         }
         ui.gui.popClip();
         overlayText(ui, doc, content);
+        if (navigation.visible && !twoD) navigation.caption(ui, content);
         if (compass != null) {
             axisCompass(ui, compass, overCompass && cameraDrag == null && !leftDown && !gizmo.dragging() && !ui.dragging());
         }
@@ -674,7 +683,9 @@ final class ViewportPanel {
                 if (boxSelect) {
                     selectInBox(ui, doc);
                 } else if (!twoD && !ui.input.ctrlDown() && !ui.input.shiftDown()) {
-                    choose(doc, clicked(doc, mx, my));
+                    Entity point = navigation.visible && !studio.playing() ? navigation.pointAt(mx, my) : null;
+                    if (point != null) doc.select(point);
+                    else choose(doc, clicked(doc, mx, my));
                     studio.selectionChanged();
                 } else {
                     Entity hit = pick(doc, mx, my);

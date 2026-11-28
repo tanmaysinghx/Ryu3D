@@ -29,7 +29,7 @@ Ryu3D is a Java 25 and LWJGL game engine with a custom 2D and 3D editor. The edi
 - [x] **1. Character animation.** Reusable Animator Controller assets, editable state graphs, Speed and Grounded conditions, timed crossfades, and active-state highlighting in Play. The first milestone uses the same character prefab and controller in two scenes.
 - [x] **2. Player setup.** Project Hub offers a playable third-person starter, and Create can place its linked prefab in an existing scene. Tools → Input Actions edits keyboard, mouse, gamepad buttons, and stick directions for Studio Play and the standalone game.
 - [x] **3. Game UI and scene flow.** Tools → Game UI Canvas authors anchored labels, buttons, and script-driven health bars on Title, HUD, and Pause pages. Studio Play and standalone games share the layout and scene actions. Verified pause, restart, and loading another scene at 1280 × 720 and 1024 × 768.
-- [ ] **4. NPCs and encounters.** NavMesh baking, navigation agents, patrol points, and a Scene overlay explaining blocked paths.
+- [x] **4. NPC navigation and patrols.** Create → NPC Patrol places an agent and ordered patrol points. Tools → Bake Navigation saves a bounded, single-layer ground mesh with static collider clearance. The Scene overlay shows the route, selectable point numbers, excluded cells, and unreachable-point diagnostics. Verified obstacle detours in Studio Play and the standalone game.
 - [ ] **5. Sound and effects.** Music, SFX, and UI mixer groups, particle previews, and animation events for frame-timed footsteps and effects.
 - [ ] **6. Build and ship.** Desktop game build profiles, startup scene selection, missing-asset checks, subsystem CPU profiling, and a build report. Verify an exported game on a clean machine.
 
