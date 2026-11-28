@@ -62,6 +62,10 @@ public final class ProjectHub implements Game {
         private Color statusColor = ERROR;
         private float scroll;
         private Texture dragon;
+        private float previousScale = Float.NaN;
+        private float previousTextScale = 3f;
+        private float previousPadding = 16f;
+        private float previousRadius = 12f;
         private final AppUpdater updater = new AppUpdater();
         private volatile UpdateChecker.ReleaseInfo availableUpdate;
         private volatile boolean updateModalOpen;
@@ -75,6 +79,15 @@ public final class ProjectHub implements Game {
         @Override
         protected void onStart() {
             setBackgroundColor(Color.rgb(0x15181D));
+            previousScale = Gui.fixedScale();
+            Gui.Style style = engine().gui().style();
+            previousTextScale = style.textScale;
+            previousPadding = style.padding;
+            previousRadius = style.radius;
+            style.textScale = 1.65f;
+            style.padding = 8f;
+            style.radius = 6f;
+            applyScale();
             dragon = Branding.loadMark();
             status = initialMessage;
             refresh();
@@ -94,7 +107,22 @@ public final class ProjectHub implements Game {
 
         @Override
         protected void onExit() {
+            Gui.setFixedScale(previousScale);
+            Gui.Style style = engine().gui().style();
+            style.textScale = previousTextScale;
+            style.padding = previousPadding;
+            style.radius = previousRadius;
             if (dragon != null) dragon.delete();
+        }
+
+        private void applyScale() {
+            int w = engine().width();
+            int h = engine().height();
+            if (w > 0 && h > 0) {
+                float nativeScale = 1f + 0.6f * (Math.max(1f, engine().window().contentScale()) - 1f);
+                float fit = Math.min(w / 1080f, h / 660f);
+                Gui.setFixedScale(Math.max(0.5f, Math.min(nativeScale, fit)));
+            }
         }
 
         private void refresh() {
@@ -120,37 +148,38 @@ public final class ProjectHub implements Game {
 
         @Override
         protected void onGui(Gui gui) {
+            applyScale();
             float width = gui.width();
             float height = gui.height();
-            float margin = Math.max(40f, width * 0.04f);
+            float margin = Math.max(24f, width * 0.025f);
             float titleX = margin;
             if (dragon != null) {
-                gui.image(dragon, new Rect(margin, margin, 94f, 94f), Color.WHITE);
-                titleX += 112f;
+                gui.image(dragon, new Rect(margin, margin, 52f, 52f), Color.WHITE);
+                titleX += 64f;
             }
-            gui.text("Ryu3D", titleX, margin + 4f, 6f, Color.WHITE);
-            gui.text("Project Hub  |  v" + EngineVersion.current(), titleX, margin + gui.textHeight(6f) + 16f, 3f, ACCENT);
+            gui.text("Ryu3D", titleX, margin + 2f, 3.2f, Color.WHITE);
+            gui.text("Project Hub  |  v" + EngineVersion.current(), titleX, margin + gui.textHeight(3.2f) + 8f, 1.65f, ACCENT);
             UpdateChecker.ReleaseInfo pendingUpdate = availableUpdate;
             if (pendingUpdate != null) {
-                Rect updateBtn = new Rect(width - margin - 260f, margin + 12f, 260f, 56f);
+                Rect updateBtn = new Rect(width - margin - 170f, margin + 8f, 170f, 36f);
                 if (gui.button("hub-update", "Update " + pendingUpdate.tag(), updateBtn)) {
                     updateModalOpen = true;
                 }
             }
 
-            float top = margin + 170f;
+            float top = margin + 74f;
             float listWidth = width * 0.58f - margin;
             Rect listPanel = new Rect(margin, top, listWidth, height - top - margin);
             gui.panel(listPanel, PANEL);
             drawProjectList(gui, listPanel);
 
-            float sideX = margin + listWidth + 32f;
+            float sideX = margin + listWidth + 18f;
             float sideWidth = width - sideX - margin;
-            Rect createPanel = new Rect(sideX, top, sideWidth, 340f);
+            Rect createPanel = new Rect(sideX, top, sideWidth, 212f);
             gui.panel(createPanel, PANEL);
             drawCreatePanel(gui, createPanel);
 
-            Rect helpPanel = new Rect(sideX, top + 372f, sideWidth, height - top - 372f - margin);
+            Rect helpPanel = new Rect(sideX, top + 228f, sideWidth, height - top - 228f - margin);
             gui.panel(helpPanel, PANEL);
             drawHelp(gui, helpPanel);
 
@@ -163,21 +192,21 @@ public final class ProjectHub implements Game {
 
         private void drawTermsModal(Gui gui, float width, float height) {
             gui.rect(new Rect(0f, 0f, width, height), new Color(0f, 0f, 0f, 0.65f));
-            float mw = Math.min(680f, width - 120f);
-            float mh = Math.min(480f, height - 120f);
+            float mw = Math.min(560f, width - 60f);
+            float mh = Math.min(410f, height - 60f);
             Rect box = new Rect((width - mw) * 0.5f, (height - mh) * 0.5f, mw, mh);
             gui.panel(box, PANEL);
-            gui.roundedOutline(box, 10f, 1.5f, ACCENT.withAlpha(0.55f));
-            float pad = 22f;
-            gui.text("Ryu3D License & Terms Agreement", box.x() + pad, box.y() + pad, 2.5f, Color.WHITE);
-            Rect notesBox = new Rect(box.x() + pad, box.y() + pad + 44f, box.width() - 2f * pad,
-                    box.height() - 2f * pad - 106f);
+            gui.roundedOutline(box, 8f, 1.5f, ACCENT.withAlpha(0.55f));
+            float pad = 18f;
+            gui.text("Ryu3D License & Terms Agreement", box.x() + pad, box.y() + pad, 2.0f, Color.WHITE);
+            Rect notesBox = new Rect(box.x() + pad, box.y() + pad + 34f, box.width() - 2f * pad,
+                    box.height() - 2f * pad - 84f);
             drawScrollableText(gui, notesBox, TermsAgreement.TEXT);
-            float btnY = box.y() + box.height() - pad - 42f;
-            if (gui.button("hub-terms-decline", "Decline & Quit", new Rect(box.x() + pad, btnY, 175f, 42f))) {
+            float btnY = box.y() + box.height() - pad - 34f;
+            if (gui.button("hub-terms-decline", "Decline & Quit", new Rect(box.x() + pad, btnY, 140f, 34f))) {
                 engine().quit();
             }
-            if (gui.button("hub-terms-accept", "I Accept", new Rect(box.x() + box.width() - pad - 160f, btnY, 160f, 42f))) {
+            if (gui.button("hub-terms-accept", "I Accept", new Rect(box.x() + box.width() - pad - 120f, btnY, 120f, 34f))) {
                 TermsAgreement.accept();
                 updateTermsAccepted = true;
                 termsModalOpen = false;
@@ -189,67 +218,67 @@ public final class ProjectHub implements Game {
 
         private void drawUpdateModal(Gui gui, UpdateChecker.ReleaseInfo release, float width, float height) {
             gui.rect(new Rect(0f, 0f, width, height), new Color(0f, 0f, 0f, 0.58f));
-            float mw = Math.min(680f, width - 120f);
-            float mh = Math.min(520f, height - 120f);
+            float mw = Math.min(580f, width - 60f);
+            float mh = Math.min(450f, height - 60f);
             Rect box = new Rect((width - mw) * 0.5f, (height - mh) * 0.5f, mw, mh);
             gui.panel(box, PANEL);
-            gui.roundedOutline(box, 10f, 1.5f, ACCENT.withAlpha(0.55f));
-            float pad = 22f;
-            gui.text("Software Update - Ryu3D " + release.tag(), box.x() + pad, box.y() + pad, 2.5f, Color.WHITE);
+            gui.roundedOutline(box, 8f, 1.5f, ACCENT.withAlpha(0.55f));
+            float pad = 18f;
+            gui.text("Software Update - Ryu3D " + release.tag(), box.x() + pad, box.y() + pad, 2.0f, Color.WHITE);
             gui.text("Current: v" + EngineVersion.current() + "   ->   New: " + release.tag(),
-                    box.x() + pad, box.y() + pad + 36f, 1.75f, ACCENT);
+                    box.x() + pad, box.y() + pad + 28f, 1.45f, ACCENT);
 
-            if (gui.button("hub-tab-notes", "Release Notes", new Rect(box.x() + pad, box.y() + pad + 64f, 160f, 34f))) {
+            if (gui.button("hub-tab-notes", "Release Notes", new Rect(box.x() + pad, box.y() + pad + 52f, 130f, 28f))) {
                 viewingTerms = false;
                 notesScroll = 0f;
             }
-            if (gui.button("hub-tab-terms", "Terms & License", new Rect(box.x() + pad + 170f, box.y() + pad + 64f, 170f, 34f))) {
+            if (gui.button("hub-tab-terms", "Terms & License", new Rect(box.x() + pad + 138f, box.y() + pad + 52f, 140f, 28f))) {
                 viewingTerms = true;
                 notesScroll = 0f;
             }
 
-            float footerReserve = updater.busy() || updater.state() == AppUpdater.State.FAILED ? 116f : 104f;
-            Rect notesBox = new Rect(box.x() + pad, box.y() + pad + 108f, box.width() - 2f * pad,
-                    Math.max(120f, box.height() - 2f * pad - 108f - footerReserve));
+            float footerReserve = updater.busy() || updater.state() == AppUpdater.State.FAILED ? 94f : 86f;
+            Rect notesBox = new Rect(box.x() + pad, box.y() + pad + 88f, box.width() - 2f * pad,
+                    Math.max(100f, box.height() - 2f * pad - 88f - footerReserve));
             drawScrollableText(gui, notesBox, viewingTerms ? TermsAgreement.TEXT : release.notes());
 
             if (updater.busy() || updater.state() == AppUpdater.State.FAILED) {
-                float barY = notesBox.y() + notesBox.height() + 14f;
+                float barY = notesBox.y() + notesBox.height() + 12f;
                 String msg = updater.state() == AppUpdater.State.FAILED
                         ? "Update failed: " + updater.errorMessage() : updater.statusText();
-                gui.text(fit(gui, msg, box.width() - 2f * pad - 180f, 1.7f),
-                        box.x() + pad, barY, 1.7f, updater.state() == AppUpdater.State.FAILED ? ERROR : Color.WHITE);
+                gui.text(fit(gui, msg, box.width() - 2f * pad - 150f, 1.45f),
+                        box.x() + pad, barY, 1.45f, updater.state() == AppUpdater.State.FAILED ? ERROR : Color.WHITE);
                 if (updater.state() == AppUpdater.State.DOWNLOADING && updater.totalBytes() > 0) {
                     int pct = Math.round(updater.progress() * 100f);
                     String sz = AppUpdater.formatBytes(updater.downloadedBytes()) + " / "
                             + AppUpdater.formatBytes(updater.totalBytes()) + " (" + pct + "%)";
-                    gui.text(sz, box.x() + box.width() - pad - gui.textWidth(sz, 1.7f), barY, 1.7f, ACCENT);
+                    gui.text(sz, box.x() + box.width() - pad - gui.textWidth(sz, 1.45f), barY, 1.45f, ACCENT);
                 }
-                Rect bar = new Rect(box.x() + pad, barY + 28f, box.width() - 2f * pad, 12f);
-                gui.rounded(bar, 6f, Color.rgb(0x191D23));
+                Rect bar = new Rect(box.x() + pad, barY + 22f, box.width() - 2f * pad, 10f);
+                gui.rounded(bar, 5f, Color.rgb(0x191D23));
                 if (updater.progress() > 0f) {
-                    gui.rounded(new Rect(bar.x(), bar.y(), bar.width() * updater.progress(), bar.height()), 6f, ACCENT);
+                    gui.rounded(new Rect(bar.x(), bar.y(), bar.width() * updater.progress(), bar.height()), 5f, ACCENT);
                 }
             } else {
-                float checkY = notesBox.y() + notesBox.height() + 12f;
+                float checkY = notesBox.y() + notesBox.height() + 10f;
                 String label = (updateTermsAccepted ? "[x] " : "[ ] ") + "I agree to the Ryu3D License & Update Terms";
-                if (gui.button("hub-terms-check", label, new Rect(box.x() + pad, checkY, 460f, 34f))) {
+                if (gui.button("hub-terms-check", label, new Rect(box.x() + pad, checkY, 380f, 28f))) {
                     updateTermsAccepted = !updateTermsAccepted;
                     updateTermsWarning = false;
                 }
                 if (updateTermsWarning) {
-                    gui.text("Required before updating", box.x() + pad + 472f, checkY + 8f, 1.65f, ERROR);
+                    gui.text("Required before updating", box.x() + pad + 390f, checkY + 6f, 1.4f, ERROR);
                 }
             }
 
-            float btnY = box.y() + box.height() - pad - 42f;
+            float btnY = box.y() + box.height() - pad - 34f;
             if (updater.busy()) {
-                if (gui.button("hub-update-cancel", "Cancel", new Rect(box.x() + box.width() - pad - 140f, btnY, 140f, 42f))) {
+                if (gui.button("hub-update-cancel", "Cancel", new Rect(box.x() + box.width() - pad - 120f, btnY, 120f, 34f))) {
                     updater.cancel();
                 }
             } else {
                 if (gui.button("hub-update-now", "Update & Restart",
-                        new Rect(box.x() + box.width() - pad - 190f, btnY, 190f, 42f))) {
+                        new Rect(box.x() + box.width() - pad - 160f, btnY, 160f, 34f))) {
                     if (!updateTermsAccepted) {
                         updateTermsWarning = true;
                     } else {
@@ -258,11 +287,11 @@ public final class ProjectHub implements Game {
                     }
                 }
                 if (gui.button("hub-update-later", "Later",
-                        new Rect(box.x() + box.width() - pad - 340f, btnY, 140f, 42f))) {
+                        new Rect(box.x() + box.width() - pad - 280f, btnY, 110f, 34f))) {
                     updateModalOpen = false;
                 }
                 if (gui.button("hub-update-skip", "Skip Version",
-                        new Rect(box.x() + pad, btnY, 160f, 42f))) {
+                        new Rect(box.x() + pad, btnY, 130f, 34f))) {
                     UpdateChecker.skipVersion(release.version());
                     availableUpdate = null;
                     updateModalOpen = false;
@@ -271,13 +300,13 @@ public final class ProjectHub implements Game {
         }
 
         private void drawScrollableText(Gui gui, Rect notesBox, String rawText) {
-            gui.rounded(notesBox, 8f, Color.rgb(0x191D23));
-            gui.roundedOutline(notesBox, 8f, 1f, BORDER);
+            gui.rounded(notesBox, 6f, Color.rgb(0x191D23));
+            gui.roundedOutline(notesBox, 6f, 1f, BORDER);
             String text = (rawText == null || rawText.isBlank()) ? "No release notes provided." : rawText;
             java.util.List<String> wrapped = new java.util.ArrayList<>();
-            float textMaxW = notesBox.width() - 40f;
-            float bodyScale = 1.65f;
-            float headingScale = 1.9f;
+            float textMaxW = notesBox.width() - 32f;
+            float bodyScale = 1.42f;
+            float headingScale = 1.62f;
             for (String raw : text.split("\n")) {
                 String line = raw.trim();
                 if (line.isEmpty()) {
@@ -298,8 +327,8 @@ public final class ProjectHub implements Game {
                 }
                 if (!cur.isEmpty()) wrapped.add(cur.toString());
             }
-            float lineH = 24f;
-            int visibleLines = Math.max(1, (int) ((notesBox.height() - 20f) / lineH));
+            float lineH = 20f;
+            int visibleLines = Math.max(1, (int) ((notesBox.height() - 16f) / lineH));
             if (gui.hovered(notesBox)) {
                 notesScroll -= input().scroll() * 2f;
             }
@@ -310,35 +339,35 @@ public final class ProjectHub implements Game {
                 String line = wrapped.get(i);
                 boolean heading = line.startsWith("#");
                 String shown = heading ? line.replaceFirst("^#+\\s*", "") : line;
-                gui.text(shown, notesBox.x() + 14f, notesBox.y() + 10f + (i - first) * lineH,
+                gui.text(shown, notesBox.x() + 12f, notesBox.y() + 8f + (i - first) * lineH,
                         heading ? headingScale : bodyScale, heading ? Color.WHITE : gui.style().mutedText);
             }
             if (maxScroll > 0f) {
-                float trackH = notesBox.height() - 16f;
-                float thumbH = Math.max(24f, trackH * visibleLines / wrapped.size());
-                float thumbY = notesBox.y() + 8f + (trackH - thumbH) * (notesScroll / maxScroll);
-                gui.rounded(new Rect(notesBox.x() + notesBox.width() - 10f, thumbY, 5f, thumbH), 2.5f,
+                float trackH = notesBox.height() - 12f;
+                float thumbH = Math.max(20f, trackH * visibleLines / wrapped.size());
+                float thumbY = notesBox.y() + 6f + (trackH - thumbH) * (notesScroll / maxScroll);
+                gui.rounded(new Rect(notesBox.x() + notesBox.width() - 8f, thumbY, 4f, thumbH), 2f,
                         gui.style().mutedText.withAlpha(0.45f));
             }
         }
 
         private void drawProjectList(Gui gui, Rect panel) {
             Gui.Style style = gui.style();
-            float pad = style.padding * 1.5f;
-            gui.text("Projects", panel.x() + pad, panel.y() + pad, 4f, Color.WHITE);
-            if (gui.button("Refresh", new Rect(panel.x() + panel.width() - pad - 180f, panel.y() + pad - 6f, 180f, 52f))) {
+            float pad = 16f;
+            gui.text("Projects", panel.x() + pad, panel.y() + pad, 2.2f, Color.WHITE);
+            if (gui.button("Refresh", new Rect(panel.x() + panel.width() - pad - 104f, panel.y() + pad - 4f, 104f, 32f))) {
                 refresh();
                 status = null;
             }
 
             if (projects.isEmpty()) {
-                gui.text("No projects yet. Create one on the right.", panel.x() + pad, panel.y() + 110f, 3f, style.mutedText);
+                gui.text("No projects yet. Create one on the right.", panel.x() + pad, panel.y() + 62f, 1.65f, style.mutedText);
                 return;
             }
 
-            float rowHeight = 112f;
-            float listTop = panel.y() + 100f;
-            float visibleHeight = panel.height() - 110f;
+            float rowHeight = 68f;
+            float listTop = panel.y() + 58f;
+            float visibleHeight = panel.height() - 68f;
             int visibleRows = Math.max(1, (int) (visibleHeight / rowHeight));
             if (gui.hoveredButton(panel)) {
                 scroll -= input().scroll();
@@ -348,83 +377,86 @@ public final class ProjectHub implements Game {
 
             for (int i = first; i < Math.min(projects.size(), first + visibleRows); i++) {
                 ProjectInfo project = projects.get(i);
-                float cardWidth = projects.size() > visibleRows ? panel.width() - 2f * pad - 16f : panel.width() - 2f * pad;
-                Rect row = new Rect(panel.x() + pad, listTop + (i - first) * rowHeight, cardWidth, rowHeight - 12f);
+                float cardWidth = projects.size() > visibleRows ? panel.width() - 2f * pad - 12f : panel.width() - 2f * pad;
+                Rect row = new Rect(panel.x() + pad, listTop + (i - first) * rowHeight, cardWidth, rowHeight - 8f);
                 boolean rowHover = gui.hovered(row);
-                gui.rounded(row, 8f, rowHover ? ROW_HOVER : ROW);
+                gui.rounded(row, 6f, rowHover ? ROW_HOVER : ROW);
                 boolean isDefault = project.name().equalsIgnoreCase(defaultProject);
-                gui.roundedOutline(row, 8f, 1f, isDefault ? ACCENT.withAlpha(0.55f) : BORDER);
-                gui.text(project.name() + (isDefault ? "  (default)" : ""), row.x() + 20f, row.y() + 18f, 3.5f,
+                gui.roundedOutline(row, 6f, 1f, isDefault ? ACCENT.withAlpha(0.55f) : BORDER);
+                gui.text(project.name() + (isDefault ? "  (default)" : ""), row.x() + 14f, row.y() + 10f, 1.9f,
                         isDefault ? ACCENT : Color.WHITE);
                 String description = project.description().isEmpty() ? project.gameClass() : project.description();
-                gui.text(fit(gui, description, row.width() - 670f, 2f), row.x() + 20f, row.y() + 62f, 2f, style.mutedText);
+                gui.text(fit(gui, description, Math.max(40f, row.width() - 320f), 1.35f), row.x() + 14f, row.y() + 36f, 1.35f,
+                        style.mutedText);
 
-                float buttonY = row.y() + (row.height() - 56f) * 0.5f;
-                if (gui.button("play:" + project.name(), "Play", new Rect(row.x() + row.width() - 200f, buttonY, 180f, 56f))) {
+                float buttonY = row.y() + (row.height() - 32f) * 0.5f;
+                if (gui.button("play:" + project.name(), "Play", new Rect(row.x() + row.width() - 102f, buttonY, 90f, 32f))) {
                     play(project);
                 }
-                if (gui.button("edit:" + project.name(), "Edit", new Rect(row.x() + row.width() - 600f, buttonY, 180f, 56f))) {
+                if (gui.button("edit:" + project.name(), "Edit", new Rect(row.x() + row.width() - 302f, buttonY, 90f, 32f))) {
                     engine().switchGame(new org.zeronura.nulzs.studio.Studio(project),
                             org.zeronura.nulzs.studio.Studio.configFor(project));
                 }
                 String defaultLabel = isDefault ? "Unset" : "Default";
-                if (gui.button("default:" + project.name(), defaultLabel, new Rect(row.x() + row.width() - 400f, buttonY, 180f, 56f))) {
+                if (gui.button("default:" + project.name(), defaultLabel, new Rect(row.x() + row.width() - 202f, buttonY, 90f, 32f))) {
                     toggleDefault(project, isDefault);
                 }
             }
             if (projects.size() > visibleRows) {
-                float trackHeight = visibleRows * rowHeight - 12f;
-                float thumbHeight = Math.max(40f, trackHeight * visibleRows / projects.size());
+                float trackHeight = visibleRows * rowHeight - 8f;
+                float thumbHeight = Math.max(24f, trackHeight * visibleRows / projects.size());
                 float maxScroll = Math.max(1f, projects.size() - visibleRows);
                 float thumbY = listTop + (trackHeight - thumbHeight) * (scroll / maxScroll);
-                gui.rounded(new Rect(panel.x() + panel.width() - pad - 8f, thumbY, 6f, thumbHeight), 3f,
+                gui.rounded(new Rect(panel.x() + panel.width() - pad - 6f, thumbY, 4f, thumbHeight), 2f,
                         style.mutedText.withAlpha(0.45f));
             }
         }
 
         private void drawCreatePanel(Gui gui, Rect panel) {
             Gui.Style style = gui.style();
-            float pad = style.padding * 1.5f;
-            gui.text("New blank project", panel.x() + pad, panel.y() + pad, 4f, Color.WHITE);
-            gui.text("A blank project can grow into any 2D or 3D game.", panel.x() + pad, panel.y() + pad + 56f, 2f, style.mutedText);
+            float pad = 16f;
+            gui.text("New project", panel.x() + pad, panel.y() + pad, 2.2f, Color.WHITE);
+            gui.text("A blank project can grow into any 2D or 3D game.", panel.x() + pad, panel.y() + pad + 30f, 1.4f, style.mutedText);
 
-            Rect field = new Rect(panel.x() + pad, panel.y() + 130f, panel.width() - 2f * pad, 64f);
+            Rect field = new Rect(panel.x() + pad, panel.y() + 72f, panel.width() - 2f * pad, 36f);
             boolean wasFocused = gui.hasKeyboardFocus();
             newName = gui.textField("new-project", field, newName, 48);
             if (newName.isEmpty() && !gui.hasKeyboardFocus()) {
-                gui.text("ProjectName", field.x() + style.padding, field.centerY() - gui.textHeight(3f) * 0.5f, 3f,
+                gui.text("ProjectName", field.x() + style.padding, field.centerY() - gui.textHeight(1.65f) * 0.5f, 1.65f,
                         style.mutedText.withAlpha(0.5f));
             }
-            if (gui.button("Create project", new Rect(panel.x() + pad, panel.y() + 214f, panel.width() - 2f * pad, 64f))
+            if (gui.button("Create project", new Rect(panel.x() + pad, panel.y() + 120f, panel.width() - 2f * pad, 36f))
                     || (wasFocused && !gui.hasKeyboardFocus() && input().isKeyPressed(Key.ENTER))) {
                 create();
             }
             if (status != null) {
-                gui.text(fit(gui, status, panel.width() - 2f * pad, 2f), panel.x() + pad, panel.y() + 306f, 2f, statusColor);
+                gui.text(fit(gui, status, panel.width() - 2f * pad, 1.4f), panel.x() + pad, panel.y() + 170f, 1.4f, statusColor);
             }
         }
 
         private void drawHelp(Gui gui, Rect panel) {
             Gui.Style style = gui.style();
-            float pad = style.padding * 1.5f;
+            float pad = 16f;
             String[] lines = {
-                    "From a terminal in the games' folder:",
+                    "From a terminal in the workspace folder:",
                     "",
-                    "./engine editor MyGame   open it in the editor",
-                    "./engine new MyGame      create a blank project",
-                    "./engine run MyGame      compile and play it",
+                    "./engine editor MyGame   open in editor",
+                    "./engine new MyGame      create project",
+                    "./engine run MyGame      compile and play",
                     "./engine list            list projects",
-                    "./engine default MyGame  launch it by default",
+                    "./engine default MyGame  set default",
                     "./engine hub             open this hub",
                     "",
-                    "In any game: F3 stats, F11 fullscreen,",
-                    "F12 screenshot, Esc to leave.",
+                    "In game: F3 stats, F11 fullscreen, F12 screenshot.",
             };
-            gui.text("Command line", panel.x() + pad, panel.y() + pad, 4f, Color.WHITE);
-            float y = panel.y() + pad + 70f;
+            gui.text("Command line", panel.x() + pad, panel.y() + pad, 2.2f, Color.WHITE);
+            float y = panel.y() + pad + 34f;
             for (String line : lines) {
-                gui.text(fit(gui, line, panel.width() - 2f * pad, 2f), panel.x() + pad, y, 2f, style.mutedText);
-                y += 28f;
+                if (y + 18f > panel.y() + panel.height() - 8f) {
+                    break;
+                }
+                gui.text(fit(gui, line, panel.width() - 2f * pad, 1.4f), panel.x() + pad, y, 1.4f, style.mutedText);
+                y += 19f;
             }
         }
 
@@ -449,14 +481,18 @@ public final class ProjectHub implements Game {
         }
 
         private void create() {
-            String problem = ProjectCreator.validateName(newName);
+            String candidate = newName == null ? "" : newName.trim();
+            if (!candidate.isEmpty() && Character.isLowerCase(candidate.charAt(0))) {
+                candidate = Character.toUpperCase(candidate.charAt(0)) + candidate.substring(1);
+            }
+            String problem = ProjectCreator.validateName(candidate);
             if (problem != null) {
                 report(problem, false);
                 return;
             }
             try {
-                ProjectInfo project = ProjectCreator.forWorkingDirectory().createBlank(newName, "");
-                report("Created " + project.name() + ". Compile and open it with: ./engine run " + project.name(), true);
+                ProjectInfo project = new ProjectCreator(projectsRoot, null).createSceneProject(candidate, "");
+                report("Created " + project.name() + ". Click Edit to open it in Ryu3D Studio.", true);
                 newName = "";
                 refresh();
             } catch (IOException | IllegalArgumentException e) {
