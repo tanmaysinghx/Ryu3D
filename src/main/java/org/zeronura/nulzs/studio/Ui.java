@@ -281,14 +281,18 @@ final class Ui {
 
     /** {@code text} cut short with "..." to fit a width. */
     String fit(String text, float maxWidth, float scale) {
+        return fit(text, maxWidth, scale, Typeface.BODY);
+    }
+
+    String fit(String text, float maxWidth, float scale, Typeface face) {
         if (text == null) {
             return "";
         }
-        if (gui.textWidth(text, scale) <= maxWidth) {
+        if (gui.textWidth(text, scale, face) <= maxWidth) {
             return text;
         }
         int keep = text.length();
-        while (keep > 0 && gui.textWidth(text.substring(0, keep) + "...", scale) > maxWidth) {
+        while (keep > 0 && gui.textWidth(text.substring(0, keep) + "...", scale, face) > maxWidth) {
             keep--;
         }
         return text.substring(0, keep) + "...";
@@ -365,7 +369,9 @@ final class Ui {
 
     boolean primaryButton(String id, String label, Rect rect) {
         boolean hover = hover(rect);
-        Color fill = hover ? Theme.ACCENT.lerp(Color.WHITE, 0.12f) : Theme.ACCENT;
+        boolean held = hover && input.isMouseDown(MouseButton.LEFT);
+        Color fill = held ? Theme.ACCENT.lerp(Theme.ACCENT_INK, 0.14f)
+                : hover ? Theme.ACCENT.lerp(Color.WHITE, 0.12f) : Theme.ACCENT;
         gui.rounded(rect, Theme.RADIUS, fill);
         textCentered(fit(label, rect.width() - 8f), rect, Theme.ACCENT_INK);
         return clicked(id, rect);
@@ -498,6 +504,24 @@ final class Ui {
         float scale = Theme.TEXT_SCALE * widgetScale;
         Typeface face = mono ? Typeface.MONO : Typeface.BODY;
         float padX = (search ? 22f : 6f) * widgetScale;
+        String shownValue = id.equals(editId) ? edit.value() : value;
+        boolean hasClear = search && shownValue != null && !shownValue.isEmpty() && rect.width() > 50f * widgetScale;
+        float clearSize = 16f * widgetScale;
+        Rect clearRect = hasClear
+                ? new Rect(rect.x() + rect.width() - clearSize - 3f * widgetScale, rect.centerY() - clearSize * 0.5f,
+                        clearSize, clearSize)
+                : null;
+        if (clearRect != null && pressed(clearRect) && !outsideClick) {
+            if (id.equals(editId)) {
+                edit.text.setLength(0);
+                edit.caret = 0;
+                edit.anchor = 0;
+                edit.scroll = 0f;
+            }
+            set.accept("");
+            return;
+        }
+        float padRight = (hasClear ? clearSize + 6f * widgetScale : 6f * widgetScale);
         float textX = rect.x() + padX;
         float textY = rect.centerY() - gui.textHeight(scale) * 0.5f;
         boolean editingNow = id.equals(editId);
@@ -559,11 +583,11 @@ final class Ui {
         if (search) {
             Icon.SEARCH.drawInRow(this, rect.x() + 5f, rect, Theme.SMALL_ICON_SIZE, Theme.TEXT_MUTED);
         }
-        gui.pushClip(new Rect(rect.x() + 2f, rect.y(), rect.width() - 4f, rect.height()));
+        gui.pushClip(new Rect(rect.x() + 2f, rect.y(), Math.max(0f, rect.width() - padRight), rect.height()));
         if (editingNow) {
             String text = edit.value();
             float caretX = gui.textWidth(text.substring(0, edit.caret), scale, face);
-            float visible = rect.width() - padX - 6f;
+            float visible = rect.width() - padX - padRight;
             if (caretX - edit.scroll > visible) {
                 edit.scroll = caretX - visible;
             } else if (caretX - edit.scroll < 0f) {
@@ -584,9 +608,17 @@ final class Ui {
                 gui.text(placeholder, textX, textY, scale, Theme.TEXT_DISABLED, face);
             }
         } else {
-            gui.text(fit(value, rect.width() - padX - 6f, scale), textX, textY, scale, Theme.TEXT, face);
+            gui.text(fit(value, rect.width() - padX - padRight, scale, face), textX, textY, scale, Theme.TEXT, face);
         }
         gui.popClip();
+        if (clearRect != null) {
+            boolean clearHover = hover(clearRect);
+            if (clearHover) {
+                cursor(Window.CursorShape.HAND);
+                gui.rounded(clearRect, 3f, Theme.HOVER);
+            }
+            Icon.CLOSE.drawCentered(this, clearRect, 11f * widgetScale, clearHover ? Theme.TEXT_BRIGHT : Theme.TEXT_MUTED);
+        }
     }
 
     private int caretAt(LineEdit edit, float textX, float scale, Typeface face) {
@@ -786,6 +818,9 @@ final class Ui {
             float t = (mouseY() - scrollbarGrab - track.y()) / Math.max(1f, track.height() - thumbHeight);
             scrolls.put(id, Math.clamp(t, 0f, 1f) * max);
         }
+        if (hover || id.equals(scrollbarDrag)) {
+            gui.rounded(track, 3f, Theme.FIELD.withAlpha(0.55f));
+        }
         gui.rounded(thumb, 3f, id.equals(scrollbarDrag) ? Theme.TEXT_MUTED : hover ? Theme.TEXT_DISABLED : Theme.DIVIDER);
     }
 
@@ -981,30 +1016,36 @@ final class Ui {
         float chevron = 12f * widgetScale;
         Icon.CHEVRON_DOWN.draw(this, rect.x() + rect.width() - 18f * widgetScale, rect.centerY() - chevron * 0.5f, chevron,
                 Theme.TEXT_MUTED);
-        if (clicked(id, rect)) {
+        if (clicked(id, rect) && !options.isEmpty()) {
             if (open) {
                 closePopup(id);
             } else {
                 float width = rect.width();
                 for (String option : options) {
-                    width = Math.max(width, width(option) + 32f);
+                    width = Math.max(width, width(option) + 46f);
                 }
                 float popupWidth = width;
+                boolean scrolls = options.size() > 14;
                 openPopup(id, rect.x(), rect.y() + rect.height() + 2f, (ui, x, y) -> {
                     float visible = Math.min(options.size(), 14) * Theme.ROW + 8f;
                     Rect box = ui.popupBox(x, y, popupWidth, visible);
                     Rect list = new Rect(box.x() + 4f, box.y() + 4f, box.width() - 8f, box.height() - 8f);
+                    float rowWidth = list.width() - (scrolls ? 10f : 0f);
                     float scroll = ui.beginScroll(id + ":list", list, options.size() * Theme.ROW);
                     for (int i = 0; i < options.size(); i++) {
-                        Rect row = new Rect(list.x(), list.y() + i * Theme.ROW - scroll, list.width(), Theme.ROW);
+                        Rect row = new Rect(list.x(), list.y() + i * Theme.ROW - scroll, rowWidth, Theme.ROW);
                         if (row.y() + row.height() < list.y() || row.y() > list.y() + list.height()) {
                             continue;
                         }
                         boolean selected = options.get(i).equals(current);
-                        if (ui.hover(row) || selected) {
-                            ui.gui.rounded(row, 3f, ui.hover(row) ? Theme.ACCENT_DIM : Theme.HOVER);
+                        boolean rowHover = ui.hover(row);
+                        if (rowHover || selected) {
+                            ui.gui.rounded(row, 3f, rowHover ? Theme.ACCENT_DIM : Theme.HOVER);
                         }
-                        ui.textIn(options.get(i), row, row.x() + 8f, Theme.TEXT);
+                        if (selected) {
+                            Icon.CHECK.drawInRow(ui, row.x() + 6f, row, Theme.SMALL_ICON_SIZE, Theme.ACCENT);
+                        }
+                        ui.textIn(options.get(i), row, row.x() + 24f, selected ? Theme.TEXT_BRIGHT : Theme.TEXT);
                         if (ui.clicked(id + ":" + i, row)) {
                             choose.accept(i);
                             ui.endScroll(id + ":list", list, options.size() * Theme.ROW);

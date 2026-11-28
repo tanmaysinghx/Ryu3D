@@ -59,8 +59,8 @@ final class ConsolePanel {
         x = filter(ui, "consoleErr", Icon.ERROR, Theme.ERROR, log.errors(), x, bar, showErrors, () -> showErrors = !showErrors);
         x += 8f;
         if (bar.width() - x + bar.x() > 200f) {
-            follow = ui.checkbox("consoleFollow", new Rect(x, bar.y(), 18f, bar.height()), follow);
-            ui.textIn("Follow", bar, x + 24f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+            follow = ui.checkbox("consoleFollow", new Rect(x, bar.y(), 68f, bar.height()), follow);
+            ui.textIn("Follow", bar, x + 22f, Theme.SMALL_SCALE, follow ? Theme.TEXT : Theme.TEXT_MUTED);
             x += 76f;
         }
         float searchWidth = Math.min(240f, bar.x() + bar.width() - x - 8f);
@@ -76,6 +76,7 @@ final class ConsolePanel {
     void drawProblems(Ui ui, Rect area) {
         Rect bar = new Rect(area.x(), area.y(), area.width(), 30f);
         ui.fill(bar, Theme.PANEL_HEADER);
+        ui.hline(bar.x(), bar.y() + bar.height() - 1f, bar.width(), Theme.BORDER);
         int warnings = studio.console.warnings();
         int errors = studio.console.errors();
         float searchWidth = Math.min(210f, bar.width() * 0.36f);

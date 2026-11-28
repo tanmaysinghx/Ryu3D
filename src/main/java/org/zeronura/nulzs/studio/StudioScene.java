@@ -715,23 +715,34 @@ final class StudioScene extends Scene {
         ui.hline(0f, toolbar.y() + toolbar.height() - 1f, toolbar.width(), Theme.BORDER);
         float s = Theme.CONTROL_SIZE;
         float y = toolbar.centerY() - s * 0.5f;
-        boolean compact = toolbar.width() < 560f;
+        boolean gameRunning = gameRunner.running();
+        boolean busy = compiling || buildRunner.running();
+        String state = busy ? "Compiling" + ".".repeat(1 + (int) (ui.time() * 3) % 3)
+                : catalog.scanning() ? "Loading..." : "Compile";
+        float fullRunWidth = Math.max(ui.width("Run Game"), ui.width("Stop Game")) + Theme.ICON_SIZE + 18f;
+        float fullBuildWidth = ui.width("Compiling...") + Theme.ICON_SIZE + 18f;
+        float fullLeftEnd = 8f + 76f + 8f + 6f + 2f * s + 12f;
+        float fullRightStart = toolbar.width() - 8f - fullRunWidth - 6f - fullBuildWidth - 12f;
+        float playGroupWidth = s * 3f + 12f;
+        boolean compact = toolbar.width() < 560f || (fullRightStart - fullLeftEnd) < playGroupWidth + 16f;
+
         Rect save = new Rect(8f, y, compact ? s : 76f, s);
         if (toolbarAction("toolbarSave", Icon.SAVE, "Save", "Save (Ctrl+S)", save, Theme.MENU_ICON, compact)) {
             saveActive();
         }
 
-        if (toolbar.width() >= 560f) {
+        if (toolbar.width() >= 420f) {
             float x = save.x() + save.width() + 8f;
             ui.vline(x, toolbar.y() + 9f, toolbar.height() - 18f, Theme.DIVIDER);
-            historyButton("toolbarUndo", Icon.UNDO, "Undo", new Rect(x + 5f, y, s, s), canUndo(), this::undo);
-            historyButton("toolbarRedo", Icon.REDO, "Redo", new Rect(x + 6f + s, y, s, s), canRedo(), this::redo);
+            historyButton("toolbarUndo", Icon.UNDO, "Undo (Ctrl+Z)", new Rect(x + 5f, y, s, s), canUndo(), this::undo);
+            historyButton("toolbarRedo", Icon.REDO, "Redo (Ctrl+Y)", new Rect(x + 6f + s, y, s, s), canRedo(), this::redo);
         }
 
         // Play, pause and step in the middle.
         float cx = toolbar.width() * 0.5f;
-        Rect playGroup = new Rect(cx - s * 1.5f - 6f, y - 1f, s * 3f + 12f, s + 2f);
+        Rect playGroup = new Rect(cx - s * 1.5f - 6f, y - 1f, playGroupWidth, s + 2f);
         ui.gui.rounded(playGroup, Theme.RADIUS, playing ? Theme.PLAYING_TINT : Theme.FIELD);
+        ui.gui.roundedOutline(playGroup, Theme.RADIUS, 1f, playing ? Theme.PLAY.withAlpha(0.45f) : Theme.FIELD_BORDER);
         Rect play = new Rect(cx - s * 1.5f - 2f, y, s, s);
         if (ui.iconButton("play", playing ? Icon.STOP : Icon.PLAY, play, playing ? "Stop (Ctrl+P)" : "Play the scene here (Ctrl+P)",
                 false, playing ? Theme.TEXT_BRIGHT : Theme.PLAY)) {
@@ -746,8 +757,7 @@ final class StudioScene extends Scene {
 
         // Building and running on the right.
         float rx = toolbar.width() - 8f;
-        boolean gameRunning = gameRunner.running();
-        float runWidth = compact ? s : Math.max(ui.width("Run Game"), ui.width("Stop Game")) + Theme.ICON_SIZE + 18f;
+        float runWidth = compact ? s : fullRunWidth;
         Rect run = new Rect(rx - runWidth, y, runWidth, s);
         if (toolbarAction("runGame", gameRunning ? Icon.STOP : Icon.RUN, gameRunning ? "Stop Game" : "Run Game",
                 gameRunning ? "Stop the game (Shift+F5)" : "Compile and run the game in its own window (F5)",
@@ -758,11 +768,8 @@ final class StudioScene extends Scene {
                 runGame(null);
             }
         }
-        float buildWidth = compact ? s : ui.width("Compiling...") + Theme.ICON_SIZE + 18f;
+        float buildWidth = compact ? s : fullBuildWidth;
         Rect build = new Rect(run.x() - buildWidth - 6f, y, buildWidth, s);
-        boolean busy = compiling || buildRunner.running();
-        String state = busy ? "Compiling" + ".".repeat(1 + (int) (ui.time() * 3) % 3)
-                : catalog.scanning() ? "Loading..." : "Compile";
         if (toolbarAction("compile", Icon.HAMMER, state, "Compile scripts (Ctrl+B)", build,
                 busy ? Theme.WARNING : Theme.MENU_ICON, compact)) {
             compileScripts(null);
@@ -915,85 +922,108 @@ final class StudioScene extends Scene {
         }
     }
 
+    private record CenterTab(String id, String label, Icon icon, boolean active, boolean closable,
+                             Runnable select, Runnable close) {
+        float width(Ui ui) {
+            return ui.width(label) + 40f + (closable ? 18f : 0f);
+        }
+    }
+
     private void drawCenter() {
         Rect tabs = new Rect(center.x(), center.y(), center.width(), Theme.TAB_HEIGHT);
         ui.fill(tabs, Theme.PANEL_HEADER);
-        float x = tabs.x() + 4f;
-        x = tab("tab:scene", "Scene", Icon.SCENE, x, tabs, centerTab == SCENE_TAB, false, () -> centerTab = SCENE_TAB, null);
-        x = tab("tab:graph", "Connections", Icon.GRAPH, x, tabs, centerTab == GRAPH_TAB, false, () -> centerTab = GRAPH_TAB, null);
+        List<CenterTab> allTabs = new ArrayList<>();
+        allTabs.add(new CenterTab("tab:scene", "Scene", Icon.SCENE, centerTab == SCENE_TAB, false,
+                () -> centerTab = SCENE_TAB, null));
+        allTabs.add(new CenterTab("tab:graph", "Connections", Icon.GRAPH, centerTab == GRAPH_TAB, false,
+                () -> centerTab = GRAPH_TAB, null));
         if (shaderVisible) {
-            x = tab("tab:shader", "Shader: " + shaderPanel.title(), Icon.SHADER, x, tabs, centerTab == SHADER_TAB, true, () -> {
-                centerTab = SHADER_TAB;
-                focus = Focus.SHADER;
-            }, () -> confirmShaderSaved(() -> {
-                shaderVisible = false;
-                if (centerTab == SHADER_TAB) {
-                    centerTab = SCENE_TAB;
-                }
-            }));
+            allTabs.add(new CenterTab("tab:shader", "Shader: " + shaderPanel.title(), Icon.SHADER, centerTab == SHADER_TAB,
+                    true, () -> {
+                        centerTab = SHADER_TAB;
+                        focus = Focus.SHADER;
+                    }, () -> confirmShaderSaved(() -> {
+                        shaderVisible = false;
+                        if (centerTab == SHADER_TAB) centerTab = SCENE_TAB;
+                    })));
         }
         if (geometryVisible) {
-            x = tab("tab:geometry", "Geometry: " + geometryPanel.title(), Icon.GEOMETRY, x, tabs, centerTab == GEOMETRY_TAB, true,
-                    () -> {
+            allTabs.add(new CenterTab("tab:geometry", "Geometry: " + geometryPanel.title(), Icon.GEOMETRY,
+                    centerTab == GEOMETRY_TAB, true, () -> {
                         centerTab = GEOMETRY_TAB;
                         focus = Focus.GEOMETRY;
                     }, () -> confirmGeometrySaved(() -> {
                         geometryVisible = false;
-                        if (centerTab == GEOMETRY_TAB) {
-                            centerTab = SCENE_TAB;
-                        }
-                    }));
+                        if (centerTab == GEOMETRY_TAB) centerTab = SCENE_TAB;
+                    })));
         }
         if (presetVisible) {
-            x = tab("tab:presets", "Presets: " + presetPanel.title(), Icon.TREE, x, tabs, centerTab == PRESET_TAB, true, () -> {
-                centerTab = PRESET_TAB;
-                focus = Focus.PRESETS;
-            }, () -> presetPanel.confirmSaved(() -> {
-                presetVisible = false;
-                if (centerTab == PRESET_TAB) {
-                    centerTab = SCENE_TAB;
-                }
-            }));
+            allTabs.add(new CenterTab("tab:presets", "Presets: " + presetPanel.title(), Icon.TREE,
+                    centerTab == PRESET_TAB, true, () -> {
+                        centerTab = PRESET_TAB;
+                        focus = Focus.PRESETS;
+                    }, () -> presetPanel.confirmSaved(() -> {
+                        presetVisible = false;
+                        if (centerTab == PRESET_TAB) centerTab = SCENE_TAB;
+                    })));
         }
         if (debugVisible) {
-            x = tab("tab:debug", "Debug", Icon.DEBUG, x, tabs, centerTab == DEBUG_TAB, true, () -> centerTab = DEBUG_TAB, () -> {
-                debugVisible = false;
-                if (centerTab == DEBUG_TAB) {
-                    centerTab = SCENE_TAB;
-                }
-            });
+            allTabs.add(new CenterTab("tab:debug", "Debug", Icon.DEBUG, centerTab == DEBUG_TAB, true,
+                    () -> centerTab = DEBUG_TAB, () -> {
+                        debugVisible = false;
+                        if (centerTab == DEBUG_TAB) centerTab = SCENE_TAB;
+                    }));
         }
         if (spriteVisible) {
-            x = tab("tab:sprite", "Sprite: " + spritePanel.title(), Icon.PENCIL, x, tabs, centerTab == SPRITE_TAB, true, () -> {
-                centerTab = SPRITE_TAB;
-                focus = Focus.SPRITE;
-            }, () -> confirmSpriteSaved(() -> {
-                spriteVisible = false;
-                if (centerTab == SPRITE_TAB) {
-                    centerTab = SCENE_TAB;
-                }
-            }));
+            allTabs.add(new CenterTab("tab:sprite", "Sprite: " + spritePanel.title(), Icon.PENCIL,
+                    centerTab == SPRITE_TAB, true, () -> {
+                        centerTab = SPRITE_TAB;
+                        focus = Focus.SPRITE;
+                    }, () -> confirmSpriteSaved(() -> {
+                        spriteVisible = false;
+                        if (centerTab == SPRITE_TAB) centerTab = SCENE_TAB;
+                    })));
         }
         if (rigVisible) {
-            x = tab("tab:rig", "Rig: " + rigPanel.title(), Icon.RIG, x, tabs, centerTab == RIG_TAB, true, () -> {
-                centerTab = RIG_TAB;
-                focus = Focus.RIG;
-            }, () -> confirmRigSaved(() -> {
-                rigVisible = false;
-                if (centerTab == RIG_TAB) {
-                    centerTab = SCENE_TAB;
-                }
-            }));
+            allTabs.add(new CenterTab("tab:rig", "Rig: " + rigPanel.title(), Icon.RIG, centerTab == RIG_TAB, true,
+                    () -> centerTab = RIG_TAB, () -> confirmRigSaved(() -> {
+                        rigVisible = false;
+                        if (centerTab == RIG_TAB) centerTab = SCENE_TAB;
+                    })));
         }
         for (CodeDocument code : List.copyOf(codeDocs)) {
             String label = code.name() + (code.dirty() ? " *" : "");
-            x = tab("tab:" + code.file, label, AssetKind.of(code.file).icon(), x, tabs, centerTab == code, true,
+            allTabs.add(new CenterTab("tab:" + code.file, label, AssetKind.of(code.file).icon(), centerTab == code, true,
                     () -> {
                         centerTab = code;
                         focus = Focus.CODE;
-                    }, () -> closeCode(code));
-            if (x > tabs.x() + tabs.width() - 40f) {
+                    }, () -> closeCode(code)));
+        }
+
+        float totalWidth = 4f;
+        for (CenterTab t : allTabs) {
+            totalWidth += t.width(ui) + 2f;
+        }
+        boolean overflow = totalWidth > tabs.width();
+        float clipWidth = Math.max(0f, tabs.width() - (overflow ? 30f : 0f));
+        ui.gui.pushClip(new Rect(tabs.x(), tabs.y(), clipWidth, tabs.height()));
+        float x = tabs.x() + 4f;
+        for (CenterTab t : allTabs) {
+            float w = t.width(ui);
+            if (x > tabs.x() + clipWidth) {
                 break;
+            }
+            x = tab(t.id(), t.label(), t.icon(), x, tabs, t.active(), t.closable(), t.select(), t.close());
+        }
+        ui.gui.popClip();
+        if (overflow) {
+            Rect more = new Rect(tabs.x() + tabs.width() - 28f, tabs.centerY() - 12f, 24f, 24f);
+            if (ui.iconButton("tabOverflow", Icon.CHEVRON_DOWN, more, "Open tabs", ui.popupOpen("tabOverflowMenu"))) {
+                List<Menu.Item> items = new ArrayList<>();
+                for (CenterTab t : allTabs) {
+                    items.add(new Menu.Command(t.icon(), t.label(), t.select()).checkedWhen(t::active));
+                }
+                Menu.open(ui, "tabOverflowMenu", more.x(), tabs.y() + tabs.height(), () -> items);
             }
         }
         ui.hline(tabs.x(), tabs.y() + tabs.height() - 1f, tabs.width(), Theme.BORDER);
@@ -1024,6 +1054,8 @@ final class StudioScene extends Scene {
                       Runnable select, Runnable close) {
         float w = ui.width(label) + 40f + (closable ? 18f : 0f);
         Rect r = new Rect(x, bar.y() + 3f, w, bar.height() - 3f);
+        Rect closeRect = closable ? new Rect(r.x() + r.width() - 22f, r.centerY() - 8f, 16f, 16f) : null;
+        boolean closeHover = closeRect != null && ui.hover(closeRect);
         boolean hover = ui.hover(r);
         if (active) {
             ui.fill(r, Theme.PANEL);
@@ -1034,7 +1066,6 @@ final class StudioScene extends Scene {
         icon.drawInRow(ui, r.x() + 9f, r, active ? Theme.TEXT_BRIGHT : Theme.MENU_ICON);
         ui.textIn(label, r, r.x() + 30f, active ? Theme.TEXT_BRIGHT : Theme.TEXT_MUTED);
         if (closable) {
-            Rect closeRect = new Rect(r.x() + r.width() - 22f, r.centerY() - 8f, 16f, 16f);
             if (ui.iconButton(id + ":close", Icon.CLOSE, closeRect, null, false, Theme.TEXT_MUTED)) {
                 close.run();
                 return x + w + 2f;
@@ -1044,7 +1075,7 @@ final class StudioScene extends Scene {
                 return x + w + 2f;
             }
         }
-        if (ui.pressed(r)) {
+        if (ui.pressed(r) && !closeHover) {
             select.run();
         }
         return x + w + 2f;
@@ -1122,19 +1153,23 @@ final class StudioScene extends Scene {
         int errors = console.errors();
         int warnings = console.warnings();
         end = statusAction("statusErrors", Icon.ERROR, Integer.toString(errors), end,
-                errors > 0 ? Theme.ERROR : Theme.TEXT_MUTED, Tray.PROBLEMS);
+                errors > 0 ? Theme.ERROR : playing ? Theme.TEXT : Theme.TEXT_MUTED, Tray.PROBLEMS);
         end = statusAction("statusWarnings", Icon.WARNING, Integer.toString(warnings), end,
-                warnings > 0 ? Theme.WARNING : Theme.TEXT_MUTED, Tray.PROBLEMS);
+                warnings > 0 ? Theme.WARNING : playing ? Theme.TEXT : Theme.TEXT_MUTED, Tray.PROBLEMS);
         ui.vline(end, statusBar.y() + 5f, statusBar.height() - 10f, Theme.DIVIDER);
         String state = compiling || buildRunner.running() ? "Building" : gameRunner.running() ? "Game running"
                 : playing ? (paused ? "Paused" : "Playing") : "Ready";
         boolean recent = status != null && ui.time() - statusTime < 8.0;
         String message = recent ? status : state;
+        if (!recent && doc != null && !doc.selection.isEmpty()) {
+            message += "   |   " + doc.selection.size() + (doc.selection.size() == 1 ? " selected" : " selected");
+        }
         Rect feedback = new Rect(5f, statusBar.y(), Math.max(0f, end - 10f), statusBar.height());
-        Icon.CIRCLE.drawInRow(ui, feedback.x(), feedback, Theme.SMALL_ICON_SIZE,
-                recent && statusError ? Theme.WARNING : Theme.SUCCESS);
+        Color dotColor = recent && statusError ? Theme.WARNING : Theme.SUCCESS;
+        Color textColor = recent && statusError ? Theme.WARNING : playing ? Theme.TEXT_BRIGHT : Theme.TEXT_MUTED;
+        Icon.CIRCLE.drawInRow(ui, feedback.x(), feedback, Theme.SMALL_ICON_SIZE, dotColor);
         ui.textIn(ui.fit(message, Math.max(0f, feedback.width() - 22f), Theme.SMALL_SCALE), feedback,
-                feedback.x() + 17f, Theme.SMALL_SCALE, recent && statusError ? Theme.WARNING : Theme.TEXT_MUTED);
+                feedback.x() + 17f, Theme.SMALL_SCALE, textColor);
         if (ui.clicked("statusBar", feedback)) showConsole();
     }
 
@@ -1143,7 +1178,8 @@ final class StudioScene extends Scene {
         Rect r = new Rect(end - width, statusBar.y() + 1f, width, statusBar.height() - 1f);
         if (ui.hover(r)) ui.fill(r, Theme.HOVER);
         icon.drawInRow(ui, r.x() + 7f, r, Theme.SMALL_ICON_SIZE, color);
-        ui.textIn(label, r, r.x() + 11f + Theme.SMALL_ICON_SIZE, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+        ui.textIn(label, r, r.x() + 11f + Theme.SMALL_ICON_SIZE, Theme.SMALL_SCALE,
+                playing ? Theme.TEXT_BRIGHT : Theme.TEXT_MUTED);
         ui.tooltip(id, r, "Open " + tray.title);
         if (ui.clicked(id, r)) selectTray(tray);
         return r.x();
@@ -3427,8 +3463,10 @@ final class StudioScene extends Scene {
                     }
                 } else {
                     ui.text("Project name", area.x(), area.y(), Theme.TEXT_MUTED);
+                    boolean wasEditing = ui.editing("newProjectName");
                     newName = ui.liveField("newProjectName", new Rect(area.x(), area.y() + 22f, area.width(), 28f), newName,
                             "MyGame");
+                    boolean enter = wasEditing && !ui.editing("newProjectName") && ui.input.isKeyPressed(Key.ENTER);
                     String problem = ProjectCreator.validateName(newName);
                     if (problem != null && !newName.isEmpty()) {
                         ui.text(problem, area.x(), area.y() + 58f, Theme.SMALL_SCALE, Theme.ERROR);
@@ -3438,7 +3476,7 @@ final class StudioScene extends Scene {
                     int pressed = buttons(ui, content, List.of("Cancel", "Create"), 1);
                     if (pressed == 0) {
                         close();
-                    } else if (pressed == 1 && problem == null) {
+                    } else if ((pressed == 1 || enter) && problem == null) {
                         close();
                         createProject(newName);
                     }

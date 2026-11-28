@@ -621,6 +621,7 @@ final class InspectorPanel {
         boolean open = !folded.contains(key);
         if (visible(header.y(), header.height())) {
             ui.gui.rounded(header, 3f, ui.hover(header) ? Theme.HOVER : Theme.SECTION);
+            ui.gui.roundedOutline(header, 3f, 1f, Theme.FIELD_BORDER);
             (open ? Icon.CHEVRON_DOWN : Icon.CHEVRON_RIGHT).drawInRow(ui, header.x() + 4f, header, Theme.SMALL_ICON_SIZE,
                     Theme.TEXT_MUTED);
             float x = header.x() + 22f;

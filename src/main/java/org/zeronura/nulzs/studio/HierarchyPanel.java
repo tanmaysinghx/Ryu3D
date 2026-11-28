@@ -86,7 +86,11 @@ final class HierarchyPanel {
         Rect sceneRow = new Rect(list.x(), y, list.width(), rowHeight);
         boolean sceneSelected = doc.selection.isEmpty() && studio.inspectingScene();
         if (sceneSelected) {
-            ui.fill(sceneRow, Theme.SELECTION_INACTIVE);
+            boolean focused = studio.focus() == StudioScene.Focus.HIERARCHY;
+            ui.fill(sceneRow, focused ? Theme.SELECTION : Theme.SELECTION_INACTIVE);
+            if (focused) {
+                ui.gui.rect(sceneRow.x() + 1f, sceneRow.y() + 3f, 2f, sceneRow.height() - 6f, Theme.ACCENT);
+            }
         } else if (ui.hover(sceneRow)) {
             ui.fill(sceneRow, Theme.HOVER);
         }
@@ -150,7 +154,7 @@ final class HierarchyPanel {
             boolean focused = studio.focus() == StudioScene.Focus.HIERARCHY;
             ui.fill(r, focused ? Theme.SELECTION : Theme.SELECTION_INACTIVE);
             if (focused) {
-                ui.vline(r.x() + 1f, r.y() + 3f, r.height() - 6f, Theme.ACCENT);
+                ui.gui.rect(r.x() + 1f, r.y() + 3f, 2f, r.height() - 6f, Theme.ACCENT);
             }
         } else if (hover) {
             ui.fill(r, Theme.HOVER);
