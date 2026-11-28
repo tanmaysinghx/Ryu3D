@@ -218,6 +218,6 @@ final class EntityBounds {
                 return Icon.SPRITE;
             }
         }
-        return Icon.ENTITY;
+        return entity.get(org.zeronura.nulzs.audio.AudioSource.class) != null ? Icon.AUDIO : Icon.ENTITY;
     }
 }

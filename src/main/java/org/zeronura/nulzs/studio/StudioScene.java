@@ -16,6 +16,7 @@ import org.zeronura.nulzs.graphics2d.Color;
 import org.zeronura.nulzs.graphics2d.Sprite2D;
 import org.zeronura.nulzs.graphics3d.BoxCollider3D;
 import org.zeronura.nulzs.graphics3d.CameraView3D;
+import org.zeronura.nulzs.audio.AudioSource;
 import org.zeronura.nulzs.graphics3d.Model3D;
 import org.zeronura.nulzs.graphics3d.WearsMaterial;
 import org.zeronura.nulzs.graphics3d.Shape3D;
@@ -285,7 +286,12 @@ final class StudioScene extends Scene {
     String assetReference(String path, AssetKind kind) {
         String value = path == null ? "" : path.trim();
         try {
-            return kind == AssetKind.MODEL ? engine().assets().trackModel(value) : engine().assets().trackTexture(value);
+            return switch (kind) {
+                case MODEL -> engine().assets().trackModel(value);
+                case AUDIO -> engine().assets().trackSound(value);
+                case IMAGE -> engine().assets().trackTexture(value);
+                default -> value;
+            };
         } catch (IOException | IllegalArgumentException e) {
             status("Could not assign an asset ID: " + e.getMessage(), true);
             return path;
@@ -2499,6 +2505,24 @@ final class StudioScene extends Scene {
                     status("Drop a script onto an entity to add it", true);
                 }
             }
+            case AUDIO -> {
+                if (path == null || !AssetKind.extension(file).equals("ogg")) {
+                    status("Choose an Ogg Vorbis (.ogg) clip in the project assets.", true);
+                    return;
+                }
+                Entity entity = onto;
+                if (entity == null) {
+                    entity = doc.createEntity(stem(file), null);
+                    entity.transform().position.set(at);
+                }
+                AudioSource source = new AudioSource();
+                source.clip = assetReference(path, kind);
+                doc.addComponent(entity, source);
+                doc.select(entity);
+                selectionChanged();
+                centerTab = SCENE_TAB;
+                status("Added audio source to " + entity.name(), false);
+            }
             case MODEL -> {
                 if (path == null) {
                     status("Only files in the project's assets can go in the scene", true);
@@ -2549,6 +2573,23 @@ final class StudioScene extends Scene {
                 status(onto.name() + " wears " + ShaderPanel.shaderName(file), false);
             }
             default -> status("There's nothing to place for a " + kind.label().toLowerCase(Locale.ROOT) + " yet", true);
+        }
+    }
+
+    void previewSound(String clip, float volume) {
+        if (clip == null || clip.isBlank()) {
+            status("Choose a clip to preview.", false);
+            return;
+        }
+        try {
+            var sound = engine().assets().sound(clip.trim());
+            if (sound == null) {
+                status("No audio output device available.", true);
+                return;
+            }
+            engine().audio().playUi(sound, Math.clamp(volume, 0f, 1f), 1f);
+        } catch (java.io.UncheckedIOException | IllegalArgumentException e) {
+            status("Could not preview clip: " + e.getMessage(), true);
         }
     }
 
@@ -2998,6 +3039,7 @@ final class StudioScene extends Scene {
         playing = false;
         paused = false;
         ui.input.setCursorCaptured(false);
+        engine().audio().stopEffects();
         doc.recording = true;
         doc.restore(playSnapshot);
         playSnapshot = null;

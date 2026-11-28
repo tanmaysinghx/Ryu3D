@@ -29,7 +29,11 @@ public class CameraView3D extends Component {
         if (scene == null || !scene.has3D()) {
             return;
         }
-        aim(scene.world3D().camera());
+        Camera camera = scene.world3D().camera();
+        aim(camera);
+        if (engine() != null && engine().audio().isAvailable()) {
+            engine().audio().setListener(camera.getPosition(), forward, camera.getUp());
+        }
     }
 
     /** Puts {@code camera} where this view is. */

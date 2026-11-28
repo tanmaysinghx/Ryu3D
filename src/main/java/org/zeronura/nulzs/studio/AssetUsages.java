@@ -3,6 +3,7 @@ package org.zeronura.nulzs.studio;
 import org.zeronura.nulzs.core.Assets;
 import org.zeronura.nulzs.data.Json;
 import org.zeronura.nulzs.graphics2d.Sprite2D;
+import org.zeronura.nulzs.audio.AudioSource;
 import org.zeronura.nulzs.graphics3d.Model3D;
 import org.zeronura.nulzs.scene.Entity;
 import org.zeronura.nulzs.scene.SceneFile;
@@ -28,12 +29,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/** Scene usages for sprites, models and linked prefabs. The worker reads saved JSON, while the editor owns the live document. */
+/** Scene usages for sprites, models, sounds and linked prefabs. The worker reads saved JSON, while the editor owns the live document. */
 final class AssetUsages implements AutoCloseable {
     record Use(Path scene, String id, String name, int overrides, boolean detached) {
         Use(Path scene, String id, String name) { this(scene, id, name, 0, false); }
     }
-    record Index(Map<Path, List<Use>> images, Map<Path, List<Use>> models, Map<Path, List<Use>> prefabs, List<Path> unreadable) {}
+    record Index(Map<AssetKind, Map<Path, List<Use>>> entries, List<Path> unreadable) {
+        Map<Path, List<Use>> of(AssetKind kind) { return entries.getOrDefault(kind, Map.of()); }
+    }
     record Results(List<Use> uses, boolean searching, List<Path> unreadable) {}
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(
@@ -63,7 +66,7 @@ final class AssetUsages implements AutoCloseable {
             try {
                 index = pending.get();
             } catch (ExecutionException e) {
-                index = new Index(Map.of(), Map.of(), Map.of(), List.of(root));
+                index = new Index(Map.of(), List.of(root));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new CancellationException();
@@ -84,13 +87,7 @@ final class AssetUsages implements AutoCloseable {
                 }
             }
             if (index != null) {
-                var entries = switch (kind) {
-                    case MODEL -> index.models;
-                    case PREFAB -> index.prefabs;
-                    case IMAGE -> index.images;
-                    default -> throw new IllegalArgumentException("Unsupported usage kind: " + kind);
-                };
-                for (Use use : entries.getOrDefault(asset, List.of())) {
+                for (Use use : index.of(kind).getOrDefault(asset, List.of())) {
                     if (!use.scene.equals(file)) uses.add(use);
                 }
             }
@@ -113,6 +110,8 @@ final class AssetUsages implements AutoCloseable {
         for (var component : entity.components()) {
             if (kind == AssetKind.IMAGE && component instanceof Sprite2D sprite
                     && asset.equals(resolve(assets, sprite.image, kind))) return true;
+            if (kind == AssetKind.AUDIO && component instanceof AudioSource source
+                    && asset.equals(resolve(assets, source.clip, kind))) return true;
             if (kind == AssetKind.MODEL && component instanceof Model3D model
                     && asset.equals(resolve(assets, model.path, kind))) return true;
         }
@@ -122,7 +121,12 @@ final class AssetUsages implements AutoCloseable {
     private static Path resolve(Assets assets, String reference, AssetKind kind) {
         if (reference == null || reference.isBlank()) return null;
         try {
-            return kind == AssetKind.MODEL ? assets.resolveModel(reference.trim()) : assets.resolveTexture(reference.trim());
+            return switch (kind) {
+                case MODEL -> assets.resolveModel(reference.trim());
+                case AUDIO -> assets.resolveSound(reference.trim());
+                case IMAGE -> assets.resolveTexture(reference.trim());
+                default -> null;
+            };
         } catch (InvalidPathException e) {
             return null;
         }
@@ -133,10 +137,9 @@ final class AssetUsages implements AutoCloseable {
     }
 
     static Index scan(Path root, Assets resolver, ClassLoader loader) {
-        Map<Path, List<Use>> images = new HashMap<>();
-        Map<Path, List<Use>> models = new HashMap<>();
+        Map<AssetKind, Map<Path, List<Use>>> entries = Map.of(AssetKind.IMAGE, new HashMap<>(),
+                AssetKind.MODEL, new HashMap<>(), AssetKind.AUDIO, new HashMap<>(), AssetKind.PREFAB, new HashMap<>());
         Map<String, AssetKind> componentKinds = new HashMap<>();
-        Map<Path, List<Use>> prefabs = new HashMap<>();
         List<Path> unreadable = new ArrayList<>();
         try {
             Files.walkFileTree(root, new SimpleFileVisitor<>() {
@@ -148,8 +151,8 @@ final class AssetUsages implements AutoCloseable {
                             var saved = SceneFile.read(file);
                             PrefabLinks.refresh(saved, resolver, loader, null);
                             var entities = Json.objects(saved, "entities");
-                            indexComponents(normalize(file), entities, resolver, loader, componentKinds, images, models);
-                            PrefabUsages.index(resolver, normalize(file), entities, loader, prefabs);
+                            indexComponents(normalize(file), entities, resolver, loader, componentKinds, entries);
+                            PrefabUsages.index(resolver, normalize(file), entities, loader, entries.get(AssetKind.PREFAB));
                         } catch (IOException | IllegalArgumentException e) {
                             unreadable.add(normalize(file));
                         }
@@ -166,15 +169,15 @@ final class AssetUsages implements AutoCloseable {
         } catch (IOException e) {
             unreadable.add(root);
         }
-        images.values().forEach(uses -> uses.sort(Comparator.comparing(Use::scene)));
-        models.values().forEach(uses -> uses.sort(Comparator.comparing(Use::scene)));
-        prefabs.values().forEach(uses -> uses.sort(Comparator.comparing(Use::scene)));
-        return new Index(images, models, prefabs, List.copyOf(unreadable));
+        for (var byAsset : entries.values()) {
+            byAsset.values().forEach(uses -> uses.sort(Comparator.comparing(Use::scene)));
+        }
+        return new Index(entries, List.copyOf(unreadable));
     }
 
     private static void indexComponents(Path scene, List<Map<String, Object>> entities, Assets resolver,
                                         ClassLoader loader, Map<String, AssetKind> componentKinds,
-                                        Map<Path, List<Use>> images, Map<Path, List<Use>> models) {
+                                        Map<AssetKind, Map<Path, List<Use>>> entries) {
         var ids = new HashSet<String>();
         for (var entity : entities) {
             String id = Json.string(entity, "id", "");
@@ -183,13 +186,15 @@ final class AssetUsages implements AutoCloseable {
             for (var component : Json.objects(entity, "components")) {
                 String type = SceneFile.currentClassName(Json.string(component, "type", ""));
                 var fields = Json.object(component, "fields");
-                if (fields == null || !(fields.containsKey("image") || fields.containsKey("path"))) continue;
+                if (fields == null) continue;
                 AssetKind kind = componentKinds.computeIfAbsent(type, name -> componentAssetKind(name, loader));
-                if (kind == AssetKind.MODEL) {
-                    addUse(models, resolve(resolver, Json.string(fields, "path", ""), kind), use);
-                } else if (kind == AssetKind.IMAGE) {
-                    addUse(images, resolve(resolver, Json.string(fields, "image", ""), kind), use);
-                }
+                String field = switch (kind) {
+                    case MODEL -> "path";
+                    case IMAGE -> "image";
+                    case AUDIO -> "clip";
+                    default -> null;
+                };
+                if (field != null) addUse(entries.get(kind), resolve(resolver, Json.string(fields, field, ""), kind), use);
             }
         }
     }
@@ -204,6 +209,7 @@ final class AssetUsages implements AutoCloseable {
     private static AssetKind componentAssetKind(String type, ClassLoader loader) {
         try {
             Class<?> component = Class.forName(type, false, loader);
+            if (AudioSource.class.isAssignableFrom(component)) return AssetKind.AUDIO;
             if (Model3D.class.isAssignableFrom(component)) return AssetKind.MODEL;
             if (Sprite2D.class.isAssignableFrom(component)) return AssetKind.IMAGE;
         } catch (ClassNotFoundException | LinkageError ignored) {

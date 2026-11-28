@@ -6,6 +6,7 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.zeronura.nulzs.graphics2d.Color;
 import org.zeronura.nulzs.graphics2d.Sprite2D;
+import org.zeronura.nulzs.audio.AudioSource;
 import org.zeronura.nulzs.graphics3d.Model3D;
 import org.zeronura.nulzs.render.Texture;
 import org.zeronura.nulzs.graphics3d.WearsMaterial;
@@ -612,7 +613,17 @@ final class InspectorPanel {
         for (Property property : properties) {
             property(ui, doc, key + ":" + index, component, property, doc::changed);
         }
+        if (component instanceof AudioSource source) {
+            previewSoundButton(ui, foldKey, source.clip, source.volume);
+        }
         y += 6f;
+    }
+
+    private void previewSoundButton(Ui ui, String key, String clip, float volume) {
+        if (ui.button(key + ":preview", "Preview Clip", new Rect(left, y, Math.min(200f, width), 28f))) {
+            studio.previewSound(clip, volume);
+        }
+        y += 36f;
     }
 
     private List<Menu.Item> componentMenu(Ui ui, SceneDocument doc, Entity entity, Component component, int index, int count) {
@@ -798,6 +809,7 @@ final class InspectorPanel {
                     Class<?> declaring = property.field().getDeclaringClass();
                     AssetKind tracked = null;
                     if (declaring == Sprite2D.class && property.name().equals("image")) tracked = AssetKind.IMAGE;
+                    if (declaring == AudioSource.class && property.name().equals("clip")) tracked = AssetKind.AUDIO;
                     if (declaring == Model3D.class && property.name().equals("path")) tracked = AssetKind.MODEL;
                     assetField(ui, id, field, (String) value, asset.value(), tracked, text -> {
                         property.set(owner, text);
@@ -1116,6 +1128,7 @@ final class InspectorPanel {
         Rect pick = new Rect(field.x() + field.width() - 24f, field.y(), 24f, field.height());
         String shown = value;
         if (tracked == AssetKind.IMAGE) shown = studio.engine().assets().textureLabel(value);
+        if (tracked == AssetKind.AUDIO) shown = studio.engine().assets().soundLabel(value);
         if (tracked == AssetKind.MODEL) shown = studio.engine().assets().modelLabel(value);
         boolean missing = tracked != null && value != null && !value.isBlank() && shown == null;
         ui.monoField(id, text, shown == null ? "" : shown, missing ? "Missing asset" : "none", set);
@@ -1318,6 +1331,15 @@ final class InspectorPanel {
                 }
                 y += 36f;
             }
+            case AUDIO -> {
+                if (AssetKind.extension(file).equals("ogg")) {
+                    previewSoundButton(ui, "assetSound", studio.assetPath(file), 1f);
+                    assetUsages(ui, file.toAbsolutePath().normalize(), kind);
+                } else {
+                    ui.text("Audio sources use Ogg Vorbis (.ogg).", left, y, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+                    y += 22f;
+                }
+            }
             case MODEL, PREFAB -> {
                 if (ui.primaryButton("assetAddToScene", "Add to Scene", button)) {
                     studio.dropAsset(file, studio.viewport.spawnPoint(), null);
@@ -1435,6 +1457,7 @@ final class InspectorPanel {
             String empty = switch (kind) {
                 case PREFAB -> "No linked instances.";
                 case MODEL -> "No entities use this model.";
+                case AUDIO -> "No audio sources use this clip.";
                 default -> "No sprites use this image.";
             };
             ui.text(results.searching() ? "Searching scenes..." : empty, left + 4f, y, Theme.SMALL_SCALE, Theme.TEXT_MUTED);

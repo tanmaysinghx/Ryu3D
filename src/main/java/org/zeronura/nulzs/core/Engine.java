@@ -454,6 +454,7 @@ public final class Engine {
             if (game != null) {
                 game.stop(this);
             }
+            audio.stopEffects();
             assets.dispose();
             if (spriteBatch != null) {
                 spriteBatch.delete();

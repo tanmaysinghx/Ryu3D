@@ -14,13 +14,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static org.lwjgl.opengl.GL33.GL_CLAMP_TO_EDGE;
 import static org.lwjgl.opengl.GL33.GL_REPEAT;
 
 /**
- * Loads and caches a game's files. Textures and models can also be named by a stable project asset ID.
+ * Loads and caches a game's files. Textures, sounds and models can also be named by a stable project asset ID.
  *
  * <p>Paths are searched through the configured roots in order — the project's own {@code assets/} first,
  * then the engine's — so a project can override a shared asset by placing a file at the same path.
@@ -39,7 +40,9 @@ public final class Assets {
     private final Map<Path, Integer> revisions = new HashMap<>();
     private int revisionClock;
     private int locationRevision;
-    private final Map<String, AudioClip> sounds = new HashMap<>();
+    private final Map<Path, AudioClip> sounds = new HashMap<>();
+    private final List<AudioClip> retiredSounds = new ArrayList<>();
+    private final Map<String, Path> soundPaths = new HashMap<>();
     private final Map<Path, Model> models = new HashMap<>();
     private final List<Model> retiredModels = new ArrayList<>();
 
@@ -85,12 +88,16 @@ public final class Assets {
     }
 
     private Path lookupTexture(String reference) {
-        return lookupReference(reference, file -> !ProjectAssetReferences.isPrefab(file) && !ProjectAssetReferences.isModel(file));
+        return lookupReference(reference, file -> !ProjectAssetReferences.isPrefab(file) && !ProjectAssetReferences.isModel(file) && !ProjectAssetReferences.isSound(file));
     }
 
     /** The current model file for a stable ID or a legacy path. Resolving never writes metadata. */
     public Path resolveModel(String reference) {
         return modelPaths.computeIfAbsent(reference, key -> lookupReference(key, ProjectAssetReferences::isModel));
+    }
+
+    public Path resolveSound(String reference) {
+        return soundPaths.computeIfAbsent(reference, key -> lookupReference(key, ProjectAssetReferences::isSound));
     }
 
     private Path lookupReference(String reference, Predicate<Path> accepts) {
@@ -117,17 +124,25 @@ public final class Assets {
             return reference;
         }
         Path file = resolveTexture(reference);
-        return ProjectAssetReferences.isPrefab(file) || ProjectAssetReferences.isModel(file) ? reference : references.track(file, reference);
+        return ProjectAssetReferences.isPrefab(file) || ProjectAssetReferences.isModel(file) || ProjectAssetReferences.isSound(file) ? reference : references.track(file, reference);
     }
 
     public String trackModel(String reference) throws IOException {
+        return trackTypedAsset(reference, modelPaths, ProjectAssetReferences::isModel);
+    }
+
+    public String trackSound(String reference) throws IOException {
+        return trackTypedAsset(reference, soundPaths, ProjectAssetReferences::isSound);
+    }
+
+    private String trackTypedAsset(String reference, Map<String, Path> paths, Predicate<Path> accepts) throws IOException {
         if (reference == null || reference.isBlank() || ProjectAssetReferences.isReference(reference)) return reference;
-        Path file = lookupReference(reference, ProjectAssetReferences::isModel);
-        modelPaths.put(reference, file);
-        if (!ProjectAssetReferences.isModel(file)) return reference;
+        Path file = lookupReference(reference, accepts);
+        paths.put(reference, file);
+        if (!accepts.test(file)) return reference;
         String id = references.track(file, reference);
         if (ProjectAssetReferences.isReference(id) && !file.equals(references.resolveId(id))) {
-            throw new IOException("Ambiguous model identity: " + file);
+            throw new IOException("Ambiguous asset identity: " + file);
         }
         return id;
     }
@@ -169,11 +184,19 @@ public final class Assets {
     }
 
     public String modelLabel(String reference) {
+        return assetLabel(reference, this::resolveModel);
+    }
+
+    public String soundLabel(String reference) {
+        return assetLabel(reference, this::resolveSound);
+    }
+
+    private String assetLabel(String reference, Function<String, Path> resolve) {
         if (reference == null || reference.isBlank()) return reference;
-        if (ProjectAssetReferences.isReference(reference)) return projectLabel(resolveModel(reference));
+        if (ProjectAssetReferences.isReference(reference)) return projectLabel(resolve.apply(reference));
         try {
             if (roots.isEmpty() || Path.of(reference).isAbsolute()) return reference;
-            Path file = resolveModel(reference);
+            Path file = resolve.apply(reference);
             Path root = roots.getFirst().toAbsolutePath().normalize();
             return file.startsWith(root) ? ProjectAssetReferences.portable(root.relativize(file)) : reference;
         } catch (java.nio.file.InvalidPathException e) {
@@ -250,9 +273,11 @@ public final class Assets {
         if (!audioAvailable.getAsBoolean()) {
             return null;
         }
-        return sounds.computeIfAbsent(path, key -> {
+        Path file = resolveSound(path);
+        if (file == null) throw new IllegalArgumentException("Missing project sound " + path);
+        return sounds.computeIfAbsent(file, key -> {
             try {
-                return AudioClip.load(resolve(path));
+                return AudioClip.load(key);
             } catch (IOException e) {
                 throw new UncheckedIOException("Failed to load sound " + path, e);
             }
@@ -313,16 +338,8 @@ public final class Assets {
         Path to = destination.toAbsolutePath().normalize();
         try {
             references.move(from, to);
-            Map<Path, Model> movedModels = new HashMap<>();
-            models.entrySet().removeIf(entry -> {
-                if (!entry.getKey().startsWith(from)) return false;
-                movedModels.put(to.resolve(from.relativize(entry.getKey())), entry.getValue());
-                return true;
-            });
-            movedModels.forEach((path, model) -> {
-                Model old = models.put(path, model);
-                if (old != null) retiredModels.add(old);
-            });
+            relocateCached(models, retiredModels, from, to);
+            relocateCached(sounds, retiredSounds, from, to);
             Map<TextureKey, Texture> moved = new HashMap<>();
             textures.entrySet().removeIf(entry -> {
                 TextureKey key = entry.getKey();
@@ -344,6 +361,19 @@ public final class Assets {
         }
     }
 
+    private static <T> void relocateCached(Map<Path, T> cache, List<T> retired, Path from, Path to) {
+        Map<Path, T> moved = new HashMap<>();
+        cache.entrySet().removeIf(entry -> {
+            if (!entry.getKey().startsWith(from)) return false;
+            moved.put(to.resolve(from.relativize(entry.getKey())), entry.getValue());
+            return true;
+        });
+        moved.forEach((path, value) -> {
+            T old = cache.put(path, value);
+            if (old != null) retired.add(old);
+        });
+    }
+
     public void removeTextureMetadata(Path deleted) throws IOException {
         try {
             references.removeMetadata(deleted.toAbsolutePath().normalize());
@@ -357,6 +387,12 @@ public final class Assets {
         references.refresh();
         texturePaths.clear();
         modelPaths.clear();
+        soundPaths.clear();
+        sounds.entrySet().removeIf(entry -> {
+            if (Files.isRegularFile(entry.getKey())) return false;
+            retiredSounds.add(entry.getValue());
+            return true;
+        });
         models.entrySet().removeIf(entry -> {
             if (Files.isRegularFile(entry.getKey())) return false;
             retiredModels.add(entry.getValue());
@@ -381,6 +417,8 @@ public final class Assets {
         textures.values().forEach(Texture::delete);
         retiredTextures.forEach(Texture::delete);
         sounds.values().forEach(AudioClip::delete);
+        retiredSounds.forEach(AudioClip::delete);
+        retiredSounds.clear();
         models.values().forEach(Model::delete);
         retiredModels.forEach(Model::delete);
         retiredModels.clear();

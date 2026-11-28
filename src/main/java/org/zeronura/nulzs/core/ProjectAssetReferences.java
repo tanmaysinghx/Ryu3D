@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-/** Project-local image, model and prefab identities and the previous relative paths that legacy scenes can still use. */
+/** Project-local image, model, sound and prefab identities and the previous relative paths that legacy scenes can still use. */
 final class ProjectAssetReferences {
 
     private static final String PREFIX = "asset:";
@@ -34,6 +34,11 @@ final class ProjectAssetReferences {
         String name = file.getFileName().toString();
         int dot = name.lastIndexOf('.');
         return dot >= 0 && MODEL_EXTENSIONS.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT));
+    }
+
+    static boolean isSound(Path file) {
+        return file != null && file.getFileName() != null
+                && file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".ogg");
     }
 
     private record Metadata(UUID id, List<String> paths, boolean pixelArt) {}
@@ -114,7 +119,7 @@ final class ProjectAssetReferences {
     }
 
     void setPixelArt(Path file, boolean pixelArt) throws IOException {
-        if (file == null || isPrefab(file) || isModel(file) || !managedAsset(file)) {
+        if (file == null || isPrefab(file) || isModel(file) || isSound(file) || !managedAsset(file)) {
             throw new IOException("Choose an image inside the project assets folder.");
         }
         remember(file, pixelArt);
@@ -210,7 +215,7 @@ final class ProjectAssetReferences {
         }
         String name = file.getFileName().toString();
         int dot = name.lastIndexOf('.');
-        return isPrefab(file) || isModel(file) || Files.isRegularFile(sidecar(file))
+        return isPrefab(file) || isModel(file) || isSound(file) || Files.isRegularFile(sidecar(file))
                 || dot >= 0 && EXTENSIONS.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT));
     }
 
@@ -294,7 +299,7 @@ final class ProjectAssetReferences {
             Map<String, Object> fields = new java.util.LinkedHashMap<>();
             fields.put("id", metadata.id().toString());
             fields.put("paths", metadata.paths());
-            if (!isPrefab(asset) && !isModel(asset)) {
+            if (!isPrefab(asset) && !isModel(asset) && !isSound(asset)) {
                 fields.put("spritePixelArt", metadata.pixelArt());
             }
             Files.writeString(temporary, Json.pretty(fields));

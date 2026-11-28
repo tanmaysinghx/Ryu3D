@@ -6,6 +6,7 @@ import org.joml.Vector3f;
 import org.zeronura.nulzs.core.Engine;
 import org.zeronura.nulzs.data.Json;
 import org.zeronura.nulzs.graphics2d.Sprite2D;
+import org.zeronura.nulzs.audio.AudioSource;
 import org.zeronura.nulzs.graphics3d.Model3D;
 import org.zeronura.nulzs.scene.Component;
 import org.zeronura.nulzs.scene.Entity;
@@ -282,6 +283,13 @@ final class SceneDocument {
                         if (!java.util.Objects.equals(reference, path)) {
                             rollback.add(() -> sprite.image = path);
                             sprite.image = reference;
+                        }
+                    } else if (component instanceof AudioSource source) {
+                        String clip = source.clip;
+                        String reference = engine.assets().trackSound(clip);
+                        if (!java.util.Objects.equals(reference, clip)) {
+                            rollback.add(() -> source.clip = clip);
+                            source.clip = reference;
                         }
                     } else if (component instanceof Model3D model) {
                         String path = model.path;

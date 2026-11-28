@@ -218,7 +218,7 @@ class ScenePrefabTest {
         var loader = getClass().getClassLoader();
         assertEquals(List.of(originalRow, nestedRow), PrefabUsages.live(resolver, asset, doc));
         var index = AssetUsages.scan(directory, resolver, loader);
-        assertEquals(List.of(originalRow, nestedRow), index.prefabs().get(asset).stream()
+        assertEquals(List.of(originalRow, nestedRow), index.of(AssetKind.PREFAB).get(asset).stream()
                 .filter(use -> level.equals(use.scene())).toList());
 
         doc.delete(List.of(nested));
@@ -243,7 +243,7 @@ class ScenePrefabTest {
         doc.changed();
         doc.applyPrefabOverrides(hand);
         var updated = AssetUsages.scan(directory, resolver, loader);
-        assertEquals(1, updated.prefabs().get(asset).stream()
+        assertEquals(1, updated.of(AssetKind.PREFAB).get(asset).stream()
                 .filter(use -> other.equals(use.scene()) && nestedRow.id().equals(use.id())).findFirst().orElseThrow().overrides());
     }
 
@@ -296,7 +296,7 @@ class ScenePrefabTest {
         assertEquals(17, heroInstance.get(Controller.class).received);
         assertSame(heroInstance.children().getFirst(), heroInstance.get(Controller.class).child);
         assertEquals(new Vector3f(7, 8, 9), heroInstance.transform().position);
-        var usages = AssetUsages.scan(directory, assets, getClass().getClassLoader()).prefabs();
+        var usages = AssetUsages.scan(directory, assets, getClass().getClassLoader()).of(AssetKind.PREFAB);
         assertEquals(List.of(first, second), usages.get(hero).stream().map(AssetUsages.Use::scene).toList());
         assertEquals(List.of(0, 1), usages.get(hero).stream().map(AssetUsages.Use::overrides).toList());
         assertFalse(usages.containsKey(prefab));
