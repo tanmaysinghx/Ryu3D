@@ -70,7 +70,7 @@ import java.util.stream.Stream;
 final class StudioScene extends Scene {
 
     /** Which part of the editor has the keyboard: where shortcuts like Delete and Ctrl+C go. */
-    enum Focus { VIEWPORT, HIERARCHY, INSPECTOR, PROJECT, CODE, GRAPH, CONSOLE, TERMINAL, PERFORMANCE, SHADER, GEOMETRY, SPRITE, PRESETS, RIG }
+    enum Focus { VIEWPORT, HIERARCHY, INSPECTOR, PROJECT, CODE, GRAPH, CONSOLE, TERMINAL, PERFORMANCE, GUIDE, SHADER, GEOMETRY, SPRITE, PRESETS, RIG }
 
     private static final Object SCENE_TAB = "scene";
     private static final Object RIG_TAB = "rig";
@@ -368,10 +368,11 @@ final class StudioScene extends Scene {
         }
         assets = new AssetBrowser(this, roots, names);
         try {
-            fieldGuide = FieldGuide.load(assetsRoot());
+            fieldGuide = FieldGuide.load(assetsRoot(), prefs);
         } catch (IOException | IllegalArgumentException ex) {
             console.warn("Could not read the project field guide: " + ex.getMessage());
         }
+        if (fieldGuide == null && prefs.tray == Tray.GUIDE) prefs.tray = Tray.PROJECT;
         buildMenus();
         catalog.scanAsync();
         console.info("Opened " + project.name() + " in the editor. Scripts: " + displayPath(scriptsRoot()));
@@ -817,9 +818,10 @@ final class StudioScene extends Scene {
         Rect playGroup = new Rect(cx - s * 1.5f - 6f, y - 1f, playGroupWidth, s + 2f);
         ui.gui.rounded(playGroup, Theme.RADIUS, playing ? Theme.PLAYING_TINT : Theme.FIELD);
         ui.gui.roundedOutline(playGroup, Theme.RADIUS, 1f, playing ? Theme.PLAY.withAlpha(0.45f) : Theme.FIELD_BORDER);
-        if (fieldGuide != null && !playing && fullLeftEnd + 112 < playGroup.x()) {
-            if (ui.button("projectFieldGuide", Icon.INFO, "Field guide",
-                    new Rect(fullLeftEnd, y, 104f, s), Theme.ACCENT)) showFieldGuide();
+        float guideWidth = ui.width("Field guide") + 40f;
+        if (fieldGuide != null && fullLeftEnd + guideWidth + 8f < playGroup.x()) {
+            if (ui.button("projectFieldGuide", Icon.BOOK, "Field guide",
+                    new Rect(fullLeftEnd, y, guideWidth, s), Theme.ACCENT)) showFieldGuide();
         }
         Rect play = new Rect(cx - s * 1.5f - 2f, y, s, s);
         if (ui.iconButton("play", playing ? Icon.STOP : Icon.PLAY, play, playing ? "Stop (Ctrl+P)" : "Play the scene here (Ctrl+P)",
@@ -1182,11 +1184,19 @@ final class StudioScene extends Scene {
         ui.fill(tabs, Theme.PANEL_HEADER);
         float x = tabs.x() + 5f;
         float side = Theme.CONTROL_SIZE;
-        boolean compact = tabs.width() < ui.width("ProjectConsoleProblemsPerformanceTerminal") + Tray.values().length * 42f + side + 34f;
+        int visibleTrays = Tray.values().length - (fieldGuide == null ? 1 : 0);
+        float labelWidth = 0;
         for (Tray tray : Tray.values()) {
+            if (tray != Tray.GUIDE || fieldGuide != null) labelWidth += ui.width(tray.title) + 42f;
+        }
+        float tabSpace = tabs.width() - side - 12f;
+        boolean compact = tabSpace < labelWidth;
+        boolean activeLabelFits = (visibleTrays - 1) * (side + 3f) + ui.width(prefs.tray.title) + 42f <= tabSpace;
+        for (Tray tray : Tray.values()) {
+            if (tray == Tray.GUIDE && fieldGuide == null) continue;
             boolean active = prefs.bottomVisible && prefs.tray == tray;
             String id = "tray:" + tray.name();
-            if (compact) {
+            if (compact && !(active && activeLabelFits)) {
                 Rect r = new Rect(x, tabs.centerY() - side * 0.5f, side, side);
                 if (ui.iconButton(id, tray.icon, r, tray.title, active)) selectTray(tray);
                 x += side + 3f;
@@ -1207,6 +1217,10 @@ final class StudioScene extends Scene {
             case PROJECT -> assets.draw(ui, body);
             case CONSOLE -> consolePanel.draw(ui, body);
             case TERMINAL -> terminalTray.draw(ui, body);
+            case GUIDE -> {
+                if (ui.pressed(body)) setFocus(Focus.GUIDE);
+                fieldGuide.draw(ui, body, playing, this::inspectLesson);
+            }
             case PROBLEMS -> consolePanel.drawProblems(ui, body);
             case PERFORMANCE -> {
                 if (ui.pressed(body)) setFocus(Focus.PERFORMANCE);
@@ -1227,6 +1241,7 @@ final class StudioScene extends Scene {
             case CONSOLE, PROBLEMS -> Focus.CONSOLE;
             case PERFORMANCE -> Focus.PERFORMANCE;
             case TERMINAL -> Focus.TERMINAL;
+            case GUIDE -> Focus.GUIDE;
         });
     }
 
@@ -1459,8 +1474,7 @@ final class StudioScene extends Scene {
                 new Menu.Command(Icon.INFO, "About Ryu3D", this::showAbout));
         if (fieldGuide != null) {
             helpMenu = new ArrayList<>(helpMenu);
-            helpMenu.addFirst(new Menu.Command(Icon.INFO, "Project Field Guide", this::showFieldGuide)
-                    .enabledWhen(() -> !playing));
+            helpMenu.addFirst(new Menu.Command(Icon.BOOK, "Project Field Guide", this::showFieldGuide));
         }
         topMenus = List.of(
                 new TopMenu("File", Icon.FILE, fileMenu),
@@ -2858,24 +2872,27 @@ final class StudioScene extends Scene {
     }
 
     private void showFieldGuide() {
-        dialog(fieldGuide.dialog(lesson -> {
-            Runnable select = () -> {
-                Entity entity = doc.byId.get(lesson.entity());
-                if (entity == null) {
-                    status("This exercise's object was removed from the scene.", true);
-                    return;
-                }
-                prefs.hierarchyVisible = true;
-                prefs.inspectorVisible = true;
-                doc.select(entity);
-                selectionChanged();
-                frameSelected();
-                status(lesson.action(), false);
-            };
-            Path file = assetsRoot().resolve(lesson.scene());
-            if (AssetUsages.normalize(file).equals(AssetUsages.normalize(doc.file))) select.run();
-            else openScene(file, select);
-        }));
+        selectTray(Tray.GUIDE);
+    }
+
+    private void inspectLesson(FieldGuide.Lesson lesson) {
+        Runnable select = () -> {
+            Entity entity = doc.byId.get(lesson.entity());
+            if (entity == null) {
+                status("This exercise's object was removed from the scene.", true);
+                return;
+            }
+            prefs.hierarchyVisible = true;
+            prefs.inspectorVisible = true;
+            centerTab = SCENE_TAB;
+            doc.select(entity);
+            selectionChanged();
+            frameSelected();
+            setFocus(Focus.HIERARCHY);
+        };
+        Path file = assetsRoot().resolve(lesson.scene());
+        if (AssetUsages.normalize(file).equals(AssetUsages.normalize(doc.file))) select.run();
+        else openScene(file, select);
     }
 
     void openScene(Path file) {

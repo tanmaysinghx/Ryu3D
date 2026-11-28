@@ -180,6 +180,11 @@
                     <include>DejaVu*</include>
                 </includes>
             </resource>
+            <resource>
+                <directory>samples/Skyglass</directory>
+                <targetPath>samples/Skyglass</targetPath>
+                <includes><include>preview.jpg</include></includes>
+            </resource>
         </resources>
         <plugins>
             <!-- Bundle the editable tutorial and its bytecode so first play works offline in an installer. -->

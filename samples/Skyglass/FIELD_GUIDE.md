@@ -14,7 +14,7 @@ Open **Project Hub → Learn Ryu3D → Open Skyglass Relay tutorial**. Press **P
 
 ## Learn in Studio
 
-Stop Play, open **Field guide** in the toolbar or Help menu, pick an exercise, and choose **Show in Studio**. Studio opens its scene, frames the object, and selects it in the Inspector. Save your changes to keep them in your workshop copy. The guide below gives each exercise an observable result.
+Open **Field guide** in the bottom dock, toolbar, or Help menu. Pick an exercise and choose **Show in Studio** with Play stopped. Studio opens its scene, frames the object, and selects it in the Inspector. The instructions stay visible while you edit or play. Choose **Mark complete** after you see the expected result. Studio remembers your progress for this project. Save your changes to keep them in your workshop copy. The guide below gives each exercise an observable result.
 
 ### 1. Player and input
 

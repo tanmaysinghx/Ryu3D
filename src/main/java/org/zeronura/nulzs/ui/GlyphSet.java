@@ -200,7 +200,14 @@ public final class GlyphSet {
             int index = TERMINAL_SYMBOLS.indexOf(c);
             if (index >= 0) return glyphs[ASCII_COUNT + index];
         }
-        return glyphs[glyphs.length - 1];
+        // The body atlas is ASCII. Preserve the meaning of common punctuation in authored UI copy.
+        return switch (c) {
+            case '‘', '’' -> glyphs['\'' - FIRST_CHAR];
+            case '“', '”' -> glyphs['"' - FIRST_CHAR];
+            case '–', '—' -> glyphs['-' - FIRST_CHAR];
+            case '→' -> glyphs['>' - FIRST_CHAR];
+            default -> glyphs[glyphs.length - 1];
+        };
     }
 
     public boolean covers(char c) {

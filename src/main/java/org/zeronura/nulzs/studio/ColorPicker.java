@@ -25,15 +25,18 @@ final class ColorPicker {
 
     static void field(Ui ui, String id, Rect rect, Color color, Consumer<Color> set) {
         Color shown = color == null ? Color.WHITE : color;
-        Rect swatch = new Rect(rect.x(), rect.y(), rect.width() - 82f, rect.height());
+        String hex = ComponentFields.colorToHex(shown);
+        String label = hex.endsWith("FF") ? hex.substring(0, 7) : hex;
+        float desiredWidth = ui.gui.textWidth(label, Theme.CODE_SCALE, org.zeronura.nulzs.ui.Typeface.MONO) + 14f;
+        float hexWidth = Math.max(0f, Math.min(desiredWidth, rect.width() - rect.height() - 4f));
+        Rect swatch = new Rect(rect.x(), rect.y(), Math.max(0f, rect.width() - hexWidth - 4f), rect.height());
         Checker.draw(ui.gui, swatch);
         ui.gui.rect(swatch, shown);
         ui.gui.rect(new Rect(swatch.x(), swatch.y() + swatch.height() - 3f, swatch.width(), 3f),
                 new Color(shown.r(), shown.g(), shown.b(), 1f));
         ui.gui.outline(swatch, 1f, ui.hover(swatch) ? Theme.TEXT_MUTED : Theme.FIELD_BORDER);
-        String hex = ComponentFields.colorToHex(shown);
-        ui.monoField(id + ":hex", new Rect(rect.x() + rect.width() - 78f, rect.y(), 78f, rect.height()),
-                hex.endsWith("FF") ? hex.substring(0, 7) : hex, null, text -> {
+        ui.monoField(id + ":hex", new Rect(swatch.x() + swatch.width() + 4f, rect.y(), hexWidth, rect.height()),
+                label, null, text -> {
                     try {
                         set.accept(ComponentFields.colorFromHex(text.trim().startsWith("#") ? text.trim() : "#" + text.trim()));
                     } catch (RuntimeException ignored) {

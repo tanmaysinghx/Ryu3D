@@ -382,6 +382,7 @@ public final class Gui {
     }
 
     private void target(String id, Rect rect, boolean slider) {
+        if (pointerBlocked) return;
         if (inScene && !slider && hovered(rect)) {
             pointedAt.add(id);
         }
@@ -612,6 +613,10 @@ public final class Gui {
     /** Whether a text field is taking keyboard input, so gameplay should ignore typing. */
     public boolean hasKeyboardFocus() {
         return focused != null;
+    }
+
+    public boolean fieldFocused(String id) {
+        return ("field:" + id).equals(focused);
     }
 
     public void clearFocus() {

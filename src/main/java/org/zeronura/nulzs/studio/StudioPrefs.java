@@ -24,7 +24,7 @@ final class StudioPrefs {
     enum Tray {
         PROJECT("Project", Icon.FOLDER), CONSOLE("Console", Icon.LIST),
         PROBLEMS("Problems", Icon.WARNING), PERFORMANCE("Performance", Icon.PERFORMANCE),
-        TERMINAL("Terminal", Icon.CONSOLE);
+        TERMINAL("Terminal", Icon.CONSOLE), GUIDE("Field guide", Icon.BOOK);
 
         final String title;
         final Icon icon;
@@ -86,7 +86,7 @@ final class StudioPrefs {
         prefs.rotateSnap = number(p, "rotateSnap", prefs.rotateSnap);
         prefs.scaleSnap = number(p, "scaleSnap", prefs.scaleSnap);
         for (String key : p.stringPropertyNames()) {
-            if (key.startsWith("scene.")) {
+            if (key.startsWith("scene.") || key.startsWith("guide.")) {
                 prefs.extra.setProperty(key, p.getProperty(key));
             }
         }
@@ -137,6 +137,30 @@ final class StudioPrefs {
         } else {
             extra.setProperty("scene." + project, scene);
         }
+    }
+
+    String guideSelection(Path project) {
+        return extra.getProperty("guide.selection." + project.toAbsolutePath().normalize());
+    }
+
+    void selectLesson(Path project, String title) {
+        extra.setProperty("guide.selection." + project.toAbsolutePath().normalize(), title);
+        save();
+    }
+
+    boolean lessonComplete(Path project, String title) {
+        return extra.containsKey(lessonKey(project, title));
+    }
+
+    void setLessonComplete(Path project, String title, boolean done) {
+        String key = lessonKey(project, title);
+        if (done) extra.setProperty(key, "true");
+        else extra.remove(key);
+        save();
+    }
+
+    private String lessonKey(Path project, String title) {
+        return "guide.completed." + project.toAbsolutePath().normalize().toUri() + "#" + title;
     }
 
     private static float number(Properties p, String key, float fallback) {

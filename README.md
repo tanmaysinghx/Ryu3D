@@ -54,7 +54,7 @@ Running `./engine` or the IntelliJ `GameEngine` configuration with no arguments 
 
 In **Project Hub → Learn Ryu3D**, choose **Open Skyglass Relay tutorial**, then press **Play**. Restore the observatory’s three relays, dodge a patrol drone, and time three transmissions at the radio desk. Collect all three optional weather capsules in a clean run to earn *Master courier*.
 
-Stop Play and open **Field guide** in the Studio toolbar. Twelve exercises link directly to editable objects. Each gives you a change to make and a result to look for. The bundled sample works offline and reopens your own workshop copy. [Read the field guide](samples/Skyglass/FIELD_GUIDE.md)
+Open **Field guide** in the Studio dock to follow twelve exercises alongside your scene. Choose **Show in Studio** with Play stopped to select the object, then **Mark complete** after checking your change. Studio remembers where you left off. The bundled sample works offline and reopens your own workshop copy. [Read the field guide](samples/Skyglass/FIELD_GUIDE.md)
 
 From a source checkout, run `./engine sample` to create the project, then `./engine run Skyglass` or `./engine editor Skyglass`. If that folder name is taken, the sample command prints the name of the copy it used.
 

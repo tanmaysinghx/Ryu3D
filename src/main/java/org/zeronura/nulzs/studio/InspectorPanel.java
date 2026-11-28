@@ -58,6 +58,7 @@ final class InspectorPanel {
     private float y;
     private float left;
     private float width;
+    private float preferredLabelWidth;
     private Rect clip;
 
     final RigAnimatorInspector rigInspector = new RigAnimatorInspector();
@@ -78,6 +79,7 @@ final class InspectorPanel {
         clip = view;
         left = view.x() + 10f;
         width = view.width() - 24f;
+        preferredLabelWidth = 0;
         y = view.y() + 8f - scroll;
         float top = y;
         if (doc == null) {
@@ -795,13 +797,17 @@ final class InspectorPanel {
         return row;
     }
 
+    private float columnWidth(Rect row) {
+        return Math.max(row.width() * LABEL_SHARE, Math.min(preferredLabelWidth, row.width() - 120f));
+    }
+
     Rect valueRect(Rect row) {
-        float labelWidth = row.width() * LABEL_SHARE;
+        float labelWidth = columnWidth(row);
         return new Rect(row.x() + labelWidth, row.y(), row.width() - labelWidth, row.height());
     }
 
     void label(Ui ui, String text, Rect row, String tooltip) {
-        float labelWidth = row.width() * LABEL_SHARE - 6f;
+        float labelWidth = columnWidth(row) - 6f;
         String caption = ui.fit(text, labelWidth, Theme.SMALL_SCALE);
         ui.textIn(caption, row, row.x() + 4f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
         if (tooltip != null || !caption.equals(text)) {
@@ -1010,7 +1016,7 @@ final class InspectorPanel {
             Rect partRow = new Rect(left, y, width, Theme.FIELD_HEIGHT);
             y += Theme.FIELD_HEIGHT + 4f;
             if (visible(partRow.y(), partRow.height())) {
-                float labelWidth = partRow.width() * LABEL_SHARE - 6f;
+                float labelWidth = columnWidth(partRow) - 6f;
                 Icon.CHEVRON_RIGHT.draw(ui, partRow.x() + 2f, partRow.centerY() - 5f, 10f, Theme.TEXT_DISABLED);
                 ui.textIn(ui.fit(part, labelWidth - 14f, Theme.SMALL_SCALE), partRow, partRow.x() + 14f, Theme.SMALL_SCALE,
                         Theme.TEXT_MUTED);
@@ -1371,7 +1377,11 @@ final class InspectorPanel {
         ui.text(ui.fit(where, width), left, y, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
         y += 26f;
         if (section(ui, "sceneSettings", "Scene Settings", Icon.SCENE, null, null, null)) {
-            for (Property property : ComponentFields.of(doc.settings.getClass())) {
+            var properties = ComponentFields.of(doc.settings.getClass());
+            for (Property property : properties) {
+                preferredLabelWidth = Math.max(preferredLabelWidth, ui.width(property.label(), Theme.SMALL_SCALE) + 10f);
+            }
+            for (Property property : properties) {
                 property(ui, doc, "scene", doc.settings, property, doc::applySettings);
             }
         }
@@ -1383,8 +1393,7 @@ final class InspectorPanel {
             }
         }
         y += 8f;
-        ui.text("Select an entity to see its components.", left, y, Theme.SMALL_SCALE, Theme.TEXT_DISABLED);
-        y += 22f;
+        note(ui, "Select an entity to see its components.", Theme.TEXT_MUTED);
     }
 
     // --- A file -------------------------------------------------------------------------------------------------
