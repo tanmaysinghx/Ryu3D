@@ -100,6 +100,22 @@ public final class ProjectCreator {
         if (sourceRoot == null) {
             Files.writeString(directory.resolve("pom.xml"), pomSource(name));
             Files.writeString(directory.resolve(".gitignore"), "target/\n");
+            Files.writeString(directory.resolve("AGENTS.md"), """
+                    # %1$s
+
+                    This is a Java 25 game built with Ryu3D. Work from this folder.
+
+                    - Read `project.properties` and `src/main/java/%2$s/%1$sGame.java` to find the startup scene.
+                    - Studio projects load `assets/scenes/Main.scene`. Follow its JSON structure for entities,
+                      transforms and components. Keep existing entity IDs when editing a scene.
+                    - Put gameplay components in `src/main/java/%2$s/scripts/` under the package `%3$s.scripts`.
+                      Extend `org.zeronura.nulzs.scene.Component`. Refer to components by fully qualified class name in scenes.
+                    - Put images, models and Ogg Vorbis sounds in `assets/`. Keep each tracked asset's
+                      adjacent `.nulzs-asset` file with it when moving it.
+                    - Run `mvn test` from this folder with the engine dependency installed.
+                      In Studio, refresh the Project tray, compile new scripts and reopen externally edited scenes to play them.
+                    """.formatted(name, packageName.replace('.', '/'), packageName));
+            Files.writeString(directory.resolve("CLAUDE.md"), "@AGENTS.md\n");
         }
         Files.createDirectories(sourceDirectory);
         Files.writeString(gameFile, gameSource(packageName, name));

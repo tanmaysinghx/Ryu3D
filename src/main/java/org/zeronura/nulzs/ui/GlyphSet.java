@@ -3,6 +3,7 @@ package org.zeronura.nulzs.ui;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.stb.STBTTFontinfo;
 import org.lwjgl.stb.STBTTPackContext;
+import org.lwjgl.stb.STBTTPackRange;
 import org.lwjgl.stb.STBTTPackedchar;
 import org.lwjgl.system.MemoryStack;
 
@@ -113,6 +114,11 @@ public final class GlyphSet {
     /** Printable ASCII, the range the pixel font covers and the range the UI uses. */
     static final char FIRST_CHAR = ' ';
     static final char LAST_CHAR = '~';
+    private static final int ASCII_COUNT = LAST_CHAR - FIRST_CHAR + 1;
+    // Decorations used by interactive shells and coding agents, in their monospace atlas only.
+    private static final String TERMINAL_SYMBOLS =
+            "─━│┃┄┈┌┏┐┓└┗┘┛├┤┬┴┼═║╔╗╚╝╠╣╦╩╬╭╮╯╰╴╶" +
+            "▀▁▂▃▄▅▆▇█▌▐░▒▓■▪●○◉◆◇▲▼▶◀•·…—–→←↑↓↳⇥›»❯➜✓✔✗✘✦⚠⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
 
     /** One glyph, in font units, with its patch of the atlas in normalised texture coordinates. */
     public record Glyph(float u0, float v0, float u1, float v1,
@@ -189,12 +195,16 @@ public final class GlyphSet {
     }
 
     public Glyph glyph(char c) {
-        int index = c < FIRST_CHAR || c > LAST_CHAR ? -1 : c - FIRST_CHAR;
-        return glyphs[index < 0 ? glyphs.length - 1 : index];
+        if (c >= FIRST_CHAR && c <= LAST_CHAR) return glyphs[c - FIRST_CHAR];
+        if (glyphs.length > ASCII_COUNT + 1) {
+            int index = TERMINAL_SYMBOLS.indexOf(c);
+            if (index >= 0) return glyphs[ASCII_COUNT + index];
+        }
+        return glyphs[glyphs.length - 1];
     }
 
     public boolean covers(char c) {
-        return c >= FIRST_CHAR && c <= LAST_CHAR;
+        return c >= FIRST_CHAR && c <= LAST_CHAR || glyphs.length > ASCII_COUNT + 1 && TERMINAL_SYMBOLS.indexOf(c) >= 0;
     }
 
     /** Width of a run of text in font units. Proportional, so this is a sum and never a character count. */
@@ -279,16 +289,20 @@ public final class GlyphSet {
      *                   {@code BitmapFont.WIDTH_SCALE}, which is where the reason for it lives
      */
     public static GlyphSet trueType(ByteBuffer ttf, String name, float widthScale) {
+        return trueType(ttf, name, widthScale, false);
+    }
+
+    static GlyphSet trueType(ByteBuffer ttf, String name, float widthScale, boolean terminalSymbols) {
         STBTTFontinfo info = STBTTFontinfo.create();
         if (!stbtt_InitFont(info, ttf)) {
             throw new IllegalArgumentException("not a font stb_truetype can read: " + name);
         }
-        GlyphSet base = rasterise(info, ttf, name, widthScale, RASTER_CAP_PIXELS / BitmapFont.GLYPH_HEIGHT);
+        GlyphSet base = rasterise(info, ttf, name, widthScale, RASTER_CAP_PIXELS / BitmapFont.GLYPH_HEIGHT, terminalSymbols);
         List<GlyphSet> tiers = new ArrayList<>();
         tiers.add(base);
         for (float scale : LARGER_TIER_SCALES) {
             try {
-                tiers.add(rasterise(info, ttf, name, widthScale, scale));
+                tiers.add(rasterise(info, ttf, name, widthScale, scale, terminalSymbols));
             } catch (IllegalStateException e) {
                 // Titles going soft is a far smaller failure than the whole font falling back.
                 System.err.println("font " + name + " has no " + scale + "x tier (" + e.getMessage() + ")");
@@ -301,11 +315,11 @@ public final class GlyphSet {
 
     /** One tier: the face rasterised so a capital is {@code GLYPH_HEIGHT * rasterScale} pixels tall. */
     private static GlyphSet rasterise(STBTTFontinfo info, ByteBuffer ttf, String name, float widthScale,
-                                      float rasterScale) {
+                                      float rasterScale, boolean terminalSymbols) {
         IllegalStateException last = null;
         for (int side : ATLAS_SIDES) {
             try {
-                return rasterise(info, ttf, name, widthScale, rasterScale, side);
+                return rasterise(info, ttf, name, widthScale, rasterScale, terminalSymbols, side);
             } catch (IllegalStateException e) {
                 last = e;
             }
@@ -314,13 +328,13 @@ public final class GlyphSet {
     }
 
     private static GlyphSet rasterise(STBTTFontinfo info, ByteBuffer ttf, String name, float widthScale,
-                                      float rasterScale, int atlasSide) {
+                                      float rasterScale, boolean terminalSymbols, int atlasSide) {
         float rasterPixelHeight = pixelHeightForCap(info, BitmapFont.GLYPH_HEIGHT * rasterScale);
 
         // GC-managed, because this one outlives the method: it is handed to the GlyphSet and uploaded by
         // BitmapFont whenever a context turns up, so there is no point at which anything could free it.
         ByteBuffer pixels = BufferUtils.createByteBuffer(atlasSide * atlasSide);
-        int count = LAST_CHAR - FIRST_CHAR + 1;
+        int count = ASCII_COUNT + (terminalSymbols ? TERMINAL_SYMBOLS.length() : 0);
 
         // malloc, *not* create, and the pairing is the whole point — see the free in the finally below.
         STBTTPackedchar.Buffer packed = STBTTPackedchar.malloc(count);
@@ -332,7 +346,21 @@ public final class GlyphSet {
                     throw new IllegalStateException("could not begin packing " + name);
                 }
                 stbtt_PackSetOversampling(context, 1, 1);
-                boolean fitted = stbtt_PackFontRange(context, ttf, 0, rasterPixelHeight, FIRST_CHAR, packed);
+                boolean fitted;
+                if (terminalSymbols) {
+                    try (MemoryStack stack = MemoryStack.stackPush()) {
+                        IntBuffer codes = stack.mallocInt(count);
+                        for (int c = FIRST_CHAR; c <= LAST_CHAR; c++) codes.put(c);
+                        TERMINAL_SYMBOLS.chars().forEach(codes::put);
+                        codes.flip();
+                        var ranges = STBTTPackRange.calloc(1, stack);
+                        ranges.get(0).font_size(rasterPixelHeight).num_chars(count)
+                                .array_of_unicode_codepoints(codes).chardata_for_range(packed);
+                        fitted = stbtt_PackFontRanges(context, ttf, 0, ranges);
+                    }
+                } else {
+                    fitted = stbtt_PackFontRange(context, ttf, 0, rasterPixelHeight, FIRST_CHAR, packed);
+                }
                 stbtt_PackEnd(context);
                 if (!fitted) {
                     // The caller wants the pixel font rather than a UI missing half its letters.

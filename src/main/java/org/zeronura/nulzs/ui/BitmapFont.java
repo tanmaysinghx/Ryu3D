@@ -199,7 +199,7 @@ public class BitmapFont {
                     continue;
                 }
                 try {
-                    set = GlyphSet.trueType(data, file, WIDTH_SCALE);
+                    set = GlyphSet.trueType(data, file, WIDTH_SCALE, face == Typeface.MONO);
                     System.out.println("UI font (" + face.name().toLowerCase(java.util.Locale.ROOT) + "): " + set.name()
                             + (own ? " (the engine's own)" : ""));
                 } catch (RuntimeException e) {

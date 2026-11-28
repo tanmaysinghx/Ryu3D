@@ -64,7 +64,7 @@ import java.util.stream.Stream;
 final class StudioScene extends Scene {
 
     /** Which part of the editor has the keyboard: where shortcuts like Delete and Ctrl+C go. */
-    enum Focus { VIEWPORT, HIERARCHY, INSPECTOR, PROJECT, CODE, GRAPH, CONSOLE, PERFORMANCE, SHADER, GEOMETRY, SPRITE, PRESETS, RIG }
+    enum Focus { VIEWPORT, HIERARCHY, INSPECTOR, PROJECT, CODE, GRAPH, CONSOLE, TERMINAL, PERFORMANCE, SHADER, GEOMETRY, SPRITE, PRESETS, RIG }
 
     private static final Object SCENE_TAB = "scene";
     private static final Object RIG_TAB = "rig";
@@ -92,6 +92,7 @@ final class StudioScene extends Scene {
     CodeEditor codeEditor;
     ConnectionsPanel connections;
     ConsolePanel consolePanel;
+    private final TerminalTray terminalTray = new TerminalTray(this);
     PathTool pathTool;
     TreeTool treeTool;
     ShaderPanel shaderPanel;
@@ -407,6 +408,7 @@ final class StudioScene extends Scene {
 
     @Override
     protected void onExit() {
+        terminalTray.close();
         assetUsages.close();
         ui.icons.delete();
         if (brandBadge != null) brandBadge.delete();
@@ -600,7 +602,8 @@ final class StudioScene extends Scene {
                 dialogs.remove(top);
             }
         }
-        if (dialogs.isEmpty() && !ui.anyPopup() && !ui.modal()) {
+        if (dialogs.isEmpty() && !ui.anyPopup() && !ui.modal()
+                && !(focus == Focus.TERMINAL && prefs.bottomVisible && prefs.tray == Tray.TERMINAL)) {
             if (!toolKeys()) {
                 shortcuts();
             }
@@ -1140,7 +1143,7 @@ final class StudioScene extends Scene {
         ui.fill(tabs, Theme.PANEL_HEADER);
         float x = tabs.x() + 5f;
         float side = Theme.CONTROL_SIZE;
-        boolean compact = tabs.width() < ui.width("ProjectConsoleProblemsPerformance") + 4f * 42f + side + 34f;
+        boolean compact = tabs.width() < ui.width("ProjectConsoleProblemsPerformanceTerminal") + Tray.values().length * 42f + side + 34f;
         for (Tray tray : Tray.values()) {
             boolean active = prefs.bottomVisible && prefs.tray == tray;
             String id = "tray:" + tray.name();
@@ -1164,6 +1167,7 @@ final class StudioScene extends Scene {
         switch (prefs.tray) {
             case PROJECT -> assets.draw(ui, body);
             case CONSOLE -> consolePanel.draw(ui, body);
+            case TERMINAL -> terminalTray.draw(ui, body);
             case PROBLEMS -> consolePanel.drawProblems(ui, body);
             case PERFORMANCE -> {
                 if (ui.pressed(body)) setFocus(Focus.PERFORMANCE);
@@ -1183,6 +1187,7 @@ final class StudioScene extends Scene {
             case PROJECT -> Focus.PROJECT;
             case CONSOLE, PROBLEMS -> Focus.CONSOLE;
             case PERFORMANCE -> Focus.PERFORMANCE;
+            case TERMINAL -> Focus.TERMINAL;
         });
     }
 
@@ -1303,7 +1308,7 @@ final class StudioScene extends Scene {
                         .checkedWhen(() -> prefs.hierarchyVisible),
                 new Menu.Command(Icon.GEAR, "Inspector", () -> prefs.inspectorVisible = !prefs.inspectorVisible)
                         .checkedWhen(() -> prefs.inspectorVisible),
-                trayCommand(Tray.PROJECT), trayCommand(Tray.CONSOLE), trayCommand(Tray.PROBLEMS), trayCommand(Tray.PERFORMANCE),
+                trayCommand(Tray.PROJECT), trayCommand(Tray.CONSOLE), trayCommand(Tray.PROBLEMS), trayCommand(Tray.PERFORMANCE), trayCommand(Tray.TERMINAL),
                 Menu.SEPARATOR,
                 new Menu.Command(Icon.SHAPE, "3D View", () -> viewport.twoD = false).checkedWhen(() -> !viewport.twoD),
                 new Menu.Command(Icon.IMAGE, "2D View", () -> viewport.twoD = true).checkedWhen(() -> viewport.twoD),

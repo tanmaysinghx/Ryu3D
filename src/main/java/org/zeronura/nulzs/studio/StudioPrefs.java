@@ -22,8 +22,9 @@ final class StudioPrefs {
     boolean hierarchyVisible = true;
     boolean inspectorVisible = true;
     enum Tray {
-        PROJECT("Project", Icon.FOLDER), CONSOLE("Console", Icon.CONSOLE),
-        PROBLEMS("Problems", Icon.WARNING), PERFORMANCE("Performance", Icon.PERFORMANCE);
+        PROJECT("Project", Icon.FOLDER), CONSOLE("Console", Icon.LIST),
+        PROBLEMS("Problems", Icon.WARNING), PERFORMANCE("Performance", Icon.PERFORMANCE),
+        TERMINAL("Terminal", Icon.CONSOLE);
 
         final String title;
         final Icon icon;

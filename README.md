@@ -84,9 +84,17 @@ The **Project Hub** lists your projects, launches or opens them in the editor, c
 |       | or the Connections graph, script, or node editor     +-----------------+
 |       |                                                      | Inspector       |
 +--------------------------------------------------------------+ name, tags      |
-| Project | Console | Problems | Performance                   | components      |
+| Project | Console | Problems | Performance | Terminal        | components      |
 +--------------------------------------------------------------+-----------------+
 ```
+
+**Build a game with an AI agent.** Create a project in the Hub, open Studio, and select **Terminal** in the bottom tray.
+Choose **Codex** or **Claude Code** to start an installed CLI in the game folder using its usual sign-in and permissions.
+Choose **Shell** to run project commands yourself. Drag the tray divider up for more room.
+A first prompt could be “Build a playable coin hunt in the starter scene. Add player movement, five collectible coins,
+a score counter and a win condition. Compile it and tell me how to play.”
+New projects include `AGENTS.md` and `CLAUDE.md` with the engine layout and build instructions.
+After the agent writes files, choose **Assets → Refresh**, click **Compile**, reopen the changed scene, and press **Play**.
 
 **Audio Source.** Drag an Ogg Vorbis (`.ogg`) clip from the Project tray onto an entity, or choose **Add Component → Audio → Audio Source** and pick a clip. Use **Preview Clip** to audition it at the component's volume. **Play On Start** plays it once when the entity first runs. A 3D source plays at the entity’s world position, with the scene camera as listener. Scripts can trigger it again with `source.play()`. Select the clip file to see **Inspector → Used By** and jump to an entity. Clips renamed or moved in the Project tray retain their scene and prefab references.
 
