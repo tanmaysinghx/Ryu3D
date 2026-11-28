@@ -171,9 +171,17 @@ jobs:
         run: mvn -B -DskipTests package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/jpackage-input
 
       - name: Stage jpackage input
+        id: pkg
         shell: bash
         run: |
           VERSION="${{ needs.release.outputs.version }}"
+          APP_VERSION=$(python3 -c "
+          v = '${VERSION}'.split('-')[0].split('.')
+          while len(v) < 3: v.append('0')
+          if int(v[0]) < 1: v[0] = '1'
+          print('.'.join(v[:3]))
+          ")
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
           cp "target/nulzs-game-engine-${VERSION}.jar" "target/jpackage-input/"
           mkdir -p dist
 
@@ -182,6 +190,7 @@ jobs:
         shell: bash
         run: |
           VERSION="${{ needs.release.outputs.version }}"
+          APP_VERSION="${{ steps.pkg.outputs.app_version }}"
           mkdir -p target/Ryu3D.iconset
           for sz in 16 32 64 128 256 512; do
             sips -z $sz $sz src/main/resources/branding/nulzs-icon.png --out "target/Ryu3D.iconset/icon_${sz}x${sz}.png" >/dev/null
@@ -196,7 +205,7 @@ jobs:
           jpackage \
             --type dmg \
             --name "Ryu3D" \
-            --app-version "${VERSION}" \
+            --app-version "${APP_VERSION}" \
             --vendor "Ryu3D" \
             --description "Ryu3D 2D & 3D Game Engine and Studio" \
             --icon target/Ryu3D.icns \
@@ -220,6 +229,7 @@ jobs:
         shell: bash
         run: |
           VERSION="${{ needs.release.outputs.version }}"
+          APP_VERSION="${{ steps.pkg.outputs.app_version }}"
           python3 -c "
           import pathlib, struct
           png = pathlib.Path('src/main/resources/branding/nulzs-icon.png').read_bytes()
@@ -230,7 +240,7 @@ jobs:
           jpackage \
             --type exe \
             --name "Ryu3D" \
-            --app-version "${VERSION}" \
+            --app-version "${APP_VERSION}" \
             --vendor "Ryu3D" \
             --description "Ryu3D 2D & 3D Game Engine and Studio" \
             --icon target/Ryu3D.ico \
