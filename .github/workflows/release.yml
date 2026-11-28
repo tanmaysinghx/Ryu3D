@@ -2,12 +2,14 @@ name: Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*.*.*"
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (without leading 'v', e.g. 0.3.0)"
+        description: "Release version (without leading 'v', e.g. 0.4.0)"
         required: true
         type: string
       prerelease:
@@ -43,7 +45,7 @@ jobs:
             VERSION="${VERSION#v}"
             TAG="v${VERSION}"
             PRERELEASE="${{ inputs.prerelease }}"
-          else
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF_NAME}"
             VERSION="${TAG#v}"
             if [[ "$VERSION" == *-* ]]; then
@@ -51,6 +53,19 @@ jobs:
             else
               PRERELEASE="false"
             fi
+          else
+            LATEST=$(git tag --list 'v*.*.*' --sort=-v:refname | head -n 1)
+            if [ -z "$LATEST" ]; then
+              VERSION="0.1.0"
+            else
+              BASE="${LATEST#v}"
+              BASE="${BASE%%-*}"
+              IFS='.' read -r MAJ MIN PAT <<< "$BASE"
+              PAT=$((PAT + 1))
+              VERSION="${MAJ}.${MIN}.${PAT}"
+            fi
+            TAG="v${VERSION}"
+            PRERELEASE="false"
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
@@ -99,8 +114,8 @@ jobs:
           (cd dist && sha256sum "ryu3d-${VERSION}.jar" "ryu3d-${VERSION}-sources.jar" "ryu3d-${VERSION}-sdk.zip" "ryu3d-${VERSION}-sdk.tar.gz" > SHA256SUMS.txt)
           ls -lh dist/
 
-      - name: Create and push git tag (workflow_dispatch)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Create and push git tag (main push or workflow_dispatch)
+        if: github.event_name == 'workflow_dispatch' || !startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
