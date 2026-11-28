@@ -41,6 +41,7 @@ public final class Assets {
     private int revisionClock;
     private int locationRevision;
     private final Map<Path, AudioClip> sounds = new HashMap<>();
+    private final Map<Path, AudioClip> stereoSounds = new HashMap<>();
     private final List<AudioClip> retiredSounds = new ArrayList<>();
     private final Map<String, Path> soundPaths = new HashMap<>();
     private final Map<Path, Model> models = new HashMap<>();
@@ -269,15 +270,18 @@ public final class Assets {
      * A sound effect (.ogg). Returns null when no audio device is open, so games can load and play sounds
      * unconditionally: {@code AudioSystem} already treats a null-free silent device as a working state.
      */
-    public AudioClip sound(String path) {
+    public AudioClip sound(String path) { return sound(path, false); }
+
+    /** Keeps the original mono or stereo channels when preserveStereo is requested for listener-relative playback. */
+    public AudioClip sound(String path, boolean preserveStereo) {
         if (!audioAvailable.getAsBoolean()) {
             return null;
         }
         Path file = resolveSound(path);
         if (file == null) throw new IllegalArgumentException("Missing project sound " + path);
-        return sounds.computeIfAbsent(file, key -> {
+        return (preserveStereo ? stereoSounds : sounds).computeIfAbsent(file, key -> {
             try {
-                return AudioClip.load(key);
+                return preserveStereo ? AudioClip.loadStereo(key) : AudioClip.load(key);
             } catch (IOException e) {
                 throw new UncheckedIOException("Failed to load sound " + path, e);
             }
@@ -340,6 +344,7 @@ public final class Assets {
             references.move(from, to);
             relocateCached(models, retiredModels, from, to);
             relocateCached(sounds, retiredSounds, from, to);
+            relocateCached(stereoSounds, retiredSounds, from, to);
             Map<TextureKey, Texture> moved = new HashMap<>();
             textures.entrySet().removeIf(entry -> {
                 TextureKey key = entry.getKey();
@@ -388,16 +393,9 @@ public final class Assets {
         texturePaths.clear();
         modelPaths.clear();
         soundPaths.clear();
-        sounds.entrySet().removeIf(entry -> {
-            if (Files.isRegularFile(entry.getKey())) return false;
-            retiredSounds.add(entry.getValue());
-            return true;
-        });
-        models.entrySet().removeIf(entry -> {
-            if (Files.isRegularFile(entry.getKey())) return false;
-            retiredModels.add(entry.getValue());
-            return true;
-        });
+        retireMissing(sounds, retiredSounds);
+        retireMissing(stereoSounds, retiredSounds);
+        retireMissing(models, retiredModels);
         locationRevision = ++revisionClock;
         textures.entrySet().removeIf(entry -> {
             if (Files.isRegularFile(entry.getKey().path())) {
@@ -405,6 +403,14 @@ public final class Assets {
             }
             // Other components may still hold an uploaded texture. Release it when the project closes.
             retiredTextures.add(entry.getValue());
+            return true;
+        });
+    }
+
+    private static <T> void retireMissing(Map<Path, T> cache, List<T> retired) {
+        cache.entrySet().removeIf(entry -> {
+            if (Files.isRegularFile(entry.getKey())) return false;
+            retired.add(entry.getValue());
             return true;
         });
     }
@@ -417,6 +423,7 @@ public final class Assets {
         textures.values().forEach(Texture::delete);
         retiredTextures.forEach(Texture::delete);
         sounds.values().forEach(AudioClip::delete);
+        stereoSounds.values().forEach(AudioClip::delete);
         retiredSounds.forEach(AudioClip::delete);
         retiredSounds.clear();
         models.values().forEach(Model::delete);
@@ -425,6 +432,7 @@ public final class Assets {
         textures.clear();
         retiredTextures.clear();
         sounds.clear();
+        stereoSounds.clear();
         models.clear();
     }
 }

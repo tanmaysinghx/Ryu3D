@@ -139,6 +139,10 @@ public record AnimatorController(List<State> states, List<Transition> transition
 
         public int activeState() { return state; }
 
+        /** The incoming state owns events as soon as a crossfade begins. */
+        public AnimationClip activeClip() { return clips[state]; }
+        public double activeTime(Animator animator) { return fading == null ? animator.getTime() : targetTime; }
+
         public void advance(Animator animator, float dt, float playbackRate, float speed, boolean grounded) {
             double step = dt * playbackRate;
             if (fading == null) {

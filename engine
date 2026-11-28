@@ -22,6 +22,7 @@ Usage: ./engine [command] [arguments]
   editor [Project]         build and open the editor on a project (or the last one edited)
   hub                      build every project and open the project hub
   new <Project> [desc]     create a blank project: projects/<Project>, with its own code, build and assets
+  sample                   install or locate the editable Skyglass Relay tutorial
   list                     list projects
   default <Project>        choose the default game for ./engine run
   default --clear          clear the default game for ./engine run
@@ -43,7 +44,7 @@ EOF
 # The engine, installed in the local Maven repository where the projects' builds find it, if it changed since.
 install_engine() {
     if [ "${1:-}" != --always ] && [ -f "$INSTALLED_ENGINE" ] \
-            && [ -z "$(find src/main assets/Fonts pom.xml -newer "$INSTALLED_ENGINE" -print -quit)" ]; then
+            && [ -z "$(find src/main samples/Skyglass assets/Fonts pom.xml -newer "$INSTALLED_ENGINE" -print -quit)" ]; then
         return 0
     fi
     echo "Installing Ryu3D $VERSION..." >&2
@@ -148,6 +149,10 @@ case "$command" in
         if [ $# -lt 1 ]; then usage; exit 2; fi
         classpath=$(engine_classpath)
         launch "$classpath" org.zeronura.nulzs.project.ProjectCreator "$@"
+        ;;
+    sample)
+        classpath=$(engine_classpath)
+        launch "$classpath" org.zeronura.nulzs.project.SkyglassSample
         ;;
     list)
         for file in projects/*/project.properties; do

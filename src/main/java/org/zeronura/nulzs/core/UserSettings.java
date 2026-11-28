@@ -228,6 +228,7 @@ public final class UserSettings {
     private float musicVolume = 0.8f;
     private float ambienceVolume = 0.8f;
     private float effectsVolume = 1f;
+    private float uiVolume = 1f;
     private float mouseSensitivity = 1f;
     private boolean invertY;
     private int frameRateLimit;
@@ -288,6 +289,7 @@ public final class UserSettings {
         settings.musicVolume = number(p, "musicVolume", settings.musicVolume, 0f, 1f);
         settings.ambienceVolume = number(p, "ambienceVolume", settings.ambienceVolume, 0f, 1f);
         settings.effectsVolume = number(p, "effectsVolume", settings.effectsVolume, 0f, 1f);
+        settings.uiVolume = number(p, "uiVolume", settings.effectsVolume, 0f, 1f);
         settings.mouseSensitivity = number(p, "mouseSensitivity", settings.mouseSensitivity,
                 MIN_SENSITIVITY, MAX_SENSITIVITY);
         settings.invertY = bool(p, "invertY", settings.invertY);
@@ -361,6 +363,7 @@ public final class UserSettings {
         p.setProperty("masterVolume", Float.toString(masterVolume));
         p.setProperty("musicVolume", Float.toString(musicVolume));
         p.setProperty("ambienceVolume", Float.toString(ambienceVolume));
+        p.setProperty("uiVolume", Float.toString(uiVolume));
         p.setProperty("effectsVolume", Float.toString(effectsVolume));
         p.setProperty("mouseSensitivity", Float.toString(mouseSensitivity));
         p.setProperty("invertY", Boolean.toString(invertY));
@@ -468,6 +471,10 @@ public final class UserSettings {
     public void setAmbienceVolume(float volume) {
         this.ambienceVolume = unit(volume);
     }
+
+    public float uiVolume() { return uiVolume; }
+
+    public void setUiVolume(float volume) { uiVolume = unit(volume); }
 
     public float effectsVolume() {
         return effectsVolume;

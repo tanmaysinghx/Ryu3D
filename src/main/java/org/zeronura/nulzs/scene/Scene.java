@@ -431,6 +431,7 @@ public class Scene {
             }
             if (gameCanvas.blocksSimulation()) return;
         }
+        if (world3D != null) world3D.updateParticles(dt);
         tweens.update(dt);
         scheduler.update(dt);
         dispatchPointer();

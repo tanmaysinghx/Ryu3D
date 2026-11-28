@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "actions": [
+    {
+      "id": "move_forward",
+      "label": "Move forward",
+      "keys": [
+        "W",
+        "UP"
+      ],
+      "gamepad": [
+        "LEFT_STICK_UP"
+      ]
+    },
+    {
+      "id": "move_back",
+      "label": "Move back",
+      "keys": [
+        "S",
+        "DOWN"
+      ],
+      "gamepad": [
+        "LEFT_STICK_DOWN"
+      ]
+    },
+    {
+      "id": "move_left",
+      "label": "Move left",
+      "keys": [
+        "A",
+        "LEFT"
+      ],
+      "gamepad": [
+        "LEFT_STICK_LEFT"
+      ]
+    },
+    {
+      "id": "move_right",
+      "label": "Move right",
+      "keys": [
+        "D",
+        "RIGHT"
+      ],
+      "gamepad": [
+        "LEFT_STICK_RIGHT"
+      ]
+    },
+    {
+      "id": "sprint",
+      "label": "Sprint",
+      "keys": [
+        "LEFT_SHIFT"
+      ],
+      "gamepad": [
+        "L3"
+      ]
+    },
+    {
+      "id": "jump",
+      "label": "Jump",
+      "keys": [
+        "SPACE"
+      ],
+      "gamepad": [
+        "A"
+      ]
+    },
+    {
+      "id": "transmit",
+      "label": "Transmit",
+      "keys": [
+        "E"
+      ],
+      "gamepad": [
+        "X"
+      ]
+    }
+  ]
+}

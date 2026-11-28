@@ -17,6 +17,7 @@ import org.zeronura.nulzs.graphics2d.Sprite2D;
 import org.zeronura.nulzs.graphics3d.BoxCollider3D;
 import org.zeronura.nulzs.graphics3d.CameraView3D;
 import org.zeronura.nulzs.audio.AudioSource;
+import org.zeronura.nulzs.audio.AudioMixer;
 import org.zeronura.nulzs.graphics3d.Model3D;
 import org.zeronura.nulzs.graphics3d.WearsMaterial;
 import org.zeronura.nulzs.graphics3d.Shape3D;
@@ -142,6 +143,7 @@ final class StudioScene extends Scene {
     private boolean originalView2D;
     private float fixedAccumulator;
 
+    private FieldGuide fieldGuide;
     private final java.util.ArrayDeque<Dialog> dialogs = new java.util.ArrayDeque<>();
     private final AppUpdater updater = new AppUpdater();
     private final StudioUpdateChecks updateChecks = new StudioUpdateChecks();
@@ -365,6 +367,11 @@ final class StudioScene extends Scene {
             names.add("Scripts");
         }
         assets = new AssetBrowser(this, roots, names);
+        try {
+            fieldGuide = FieldGuide.load(assetsRoot());
+        } catch (IOException | IllegalArgumentException ex) {
+            console.warn("Could not read the project field guide: " + ex.getMessage());
+        }
         buildMenus();
         catalog.scanAsync();
         console.info("Opened " + project.name() + " in the editor. Scripts: " + displayPath(scriptsRoot()));
@@ -492,6 +499,8 @@ final class StudioScene extends Scene {
         layout();
         if (playing && doc != null) {
             stepPlay(dt);
+        } else if (doc != null && doc.scene.has3D()) {
+            doc.scene.world3D().updateParticles(dt);
         }
         String title = "Ryu3D - " + project.name() + " - " + (doc == null ? "" : doc.name() + (doc.dirty() ? "*" : ""))
                 + (playing ? "  [Playing]" : "");
@@ -808,6 +817,10 @@ final class StudioScene extends Scene {
         Rect playGroup = new Rect(cx - s * 1.5f - 6f, y - 1f, playGroupWidth, s + 2f);
         ui.gui.rounded(playGroup, Theme.RADIUS, playing ? Theme.PLAYING_TINT : Theme.FIELD);
         ui.gui.roundedOutline(playGroup, Theme.RADIUS, 1f, playing ? Theme.PLAY.withAlpha(0.45f) : Theme.FIELD_BORDER);
+        if (fieldGuide != null && !playing && fullLeftEnd + 112 < playGroup.x()) {
+            if (ui.button("projectFieldGuide", Icon.INFO, "Field guide",
+                    new Rect(fullLeftEnd, y, 104f, s), Theme.ACCENT)) showFieldGuide();
+        }
         Rect play = new Rect(cx - s * 1.5f - 2f, y, s, s);
         if (ui.iconButton("play", playing ? Icon.STOP : Icon.PLAY, play, playing ? "Stop (Ctrl+P)" : "Play the scene here (Ctrl+P)",
                 false, playing ? Theme.TEXT_BRIGHT : Theme.PLAY)) {
@@ -1338,6 +1351,13 @@ final class StudioScene extends Scene {
         List<Menu.Item> toolsMenu = List.of(
                 new Menu.Command(Icon.PANELS, "Game UI Canvas...", () -> dialog(new GameCanvasDialog(doc, project.name(), assetsRoot())))
                         .enabledWhen(() -> doc != null && !playing),
+                new Menu.Command(Icon.AUDIO, "Audio Mixer...", () -> {
+                    try {
+                        dialog(new AudioMixerDialog(this));
+                    } catch (IOException e) {
+                        status("Could not open audio mixer: " + e.getMessage(), true);
+                    }
+                }),
                 new Menu.Command(Icon.GEAR, "Input Actions...", () -> InputActionsDialog.open(this)).enabledWhen(() -> !playing),
                 new Menu.Command(Icon.PATH, "Bake Navigation", this::bakeNavigation)
                         .enabledWhen(() -> scene3D() && !playing),
@@ -1437,6 +1457,11 @@ final class StudioScene extends Scene {
                 new Menu.Command(Icon.REFRESH, "Check for Updates...", this::checkForUpdatesNow),
                 new Menu.Command(Icon.TEXT, "License & Terms", () -> showTermsDialog(null)),
                 new Menu.Command(Icon.INFO, "About Ryu3D", this::showAbout));
+        if (fieldGuide != null) {
+            helpMenu = new ArrayList<>(helpMenu);
+            helpMenu.addFirst(new Menu.Command(Icon.INFO, "Project Field Guide", this::showFieldGuide)
+                    .enabledWhen(() -> !playing));
+        }
         topMenus = List.of(
                 new TopMenu("File", Icon.FILE, fileMenu),
                 new TopMenu("Edit", Icon.PENCIL, editMenu),
@@ -2706,18 +2731,18 @@ final class StudioScene extends Scene {
         }
     }
 
-    void previewSound(String clip, float volume) {
+    void previewSound(String clip, float volume, AudioMixer.Group group) {
         if (clip == null || clip.isBlank()) {
             status("Choose a clip to preview.", false);
             return;
         }
         try {
-            var sound = engine().assets().sound(clip.trim());
+            var sound = engine().assets().sound(clip.trim(), group != AudioMixer.Group.SFX);
             if (sound == null) {
                 status("No audio output device available.", true);
                 return;
             }
-            engine().audio().playUi(sound, Math.clamp(volume, 0f, 1f), 1f);
+            engine().audio().playRelative(sound, Math.clamp(volume, 0f, 1f), 1f, group);
         } catch (java.io.UncheckedIOException | IllegalArgumentException e) {
             status("Could not preview clip: " + e.getMessage(), true);
         }
@@ -2830,6 +2855,27 @@ final class StudioScene extends Scene {
         } else {
             openScene(use.scene(), select);
         }
+    }
+
+    private void showFieldGuide() {
+        dialog(fieldGuide.dialog(lesson -> {
+            Runnable select = () -> {
+                Entity entity = doc.byId.get(lesson.entity());
+                if (entity == null) {
+                    status("This exercise's object was removed from the scene.", true);
+                    return;
+                }
+                prefs.hierarchyVisible = true;
+                prefs.inspectorVisible = true;
+                doc.select(entity);
+                selectionChanged();
+                frameSelected();
+                status(lesson.action(), false);
+            };
+            Path file = assetsRoot().resolve(lesson.scene());
+            if (AssetUsages.normalize(file).equals(AssetUsages.normalize(doc.file))) select.run();
+            else openScene(file, select);
+        }));
     }
 
     void openScene(Path file) {
@@ -3150,6 +3196,7 @@ final class StudioScene extends Scene {
         }
         ui.commitEdit();
         finishTools();
+        if (doc.scene.has3D()) doc.scene.world3D().clearParticles();
         playSnapshot = doc.recorded();
         playOrigin = doc;
         originalView2D = viewport.twoD;

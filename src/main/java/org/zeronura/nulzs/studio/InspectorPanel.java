@@ -6,7 +6,11 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.zeronura.nulzs.graphics2d.Color;
 import org.zeronura.nulzs.graphics2d.Sprite2D;
+import org.zeronura.nulzs.graphics3d.ParticleEmitter3D;
 import org.zeronura.nulzs.audio.AudioSource;
+import org.zeronura.nulzs.audio.AudioMixer;
+import org.zeronura.nulzs.animation.AnimationEvent;
+import org.zeronura.nulzs.animation.RigAnimation;
 import org.zeronura.nulzs.graphics3d.Model3D;
 import org.zeronura.nulzs.render.Texture;
 import org.zeronura.nulzs.graphics3d.WearsMaterial;
@@ -613,8 +617,25 @@ final class InspectorPanel {
             ui.text("No settings", left + 8f, y, Theme.SMALL_SCALE, Theme.TEXT_DISABLED);
             y += 22f;
         }
+        Model3D eventModel = component instanceof AnimationEvent ? entity.get(Model3D.class) : null;
         for (Property property : properties) {
-            property(ui, doc, key + ":" + index, component, property, doc::changed);
+            if (component instanceof AnimationEvent marker && property.name().equals("clip")
+                    && eventModel != null && eventModel.loaded() != null) {
+                var clips = eventModel.loaded().getAnimationClips();
+                List<String> names = new ArrayList<>(List.of("Authored rig"));
+                for (var clip : clips) names.add(clip.name);
+                Rect row = nextFieldRow();
+                if (visible(row.y(), row.height())) {
+                    label(ui, "Clip", row, property.tooltip());
+                    String current = marker.clip >= -1 && marker.clip < clips.size() ? names.get(marker.clip + 1) : "Missing clip";
+                    ui.dropdown(foldKey + ":eventClip", valueRect(row), current, names, n -> {
+                        marker.clip = n - 1;
+                        doc.changed();
+                    });
+                }
+            } else {
+                property(ui, doc, key + ":" + index, component, property, doc::changed);
+            }
         }
         if (component instanceof Model3D model && model.loaded() != null && model.loaded().getBoneCount() > 0
                 && section(ui, foldKey + ":rig", "3D Animator", Icon.RIG, null, null, null)) {
@@ -636,17 +657,46 @@ final class InspectorPanel {
                 note(ui, "Stop playback to edit keyframes.", Theme.TEXT_MUTED);
             } else {
                 rigInspector.draw(ui, this, model, foldKey, doc::changed);
+                if (entity.get(Model3D.class) == model) addFrameEvent(ui, doc, model, foldKey);
             }
         }
+        if (component instanceof AnimationEvent marker) {
+            if (eventModel == null) {
+                note(ui, "Add this marker to the entity with Model 3D.", Theme.WARNING);
+            } else if (eventModel.loaded() != null) {
+                var clips = eventModel.loaded().getAnimationClips();
+                double duration = marker.clip < -1 || marker.clip >= clips.size() ? 0 :
+                        AnimationEvent.cycleSeconds(marker.clip == -1 ? null : clips.get(marker.clip), eventModel.rigAnimation());
+                int last = (int) Math.ceil(duration * RigAnimation.FPS) - 1;
+                if (last < 0) note(ui, "Choose a clip or key an authored rig.", Theme.WARNING);
+                else if (marker.frame < 0 || marker.frame > last) note(ui, "Choose a frame from 0 to " + last + ".", Theme.WARNING);
+            }
+        }
+        if (component instanceof ParticleEmitter3D emitter && !studio.playing() && doc.scene.has3D()) {
+            Rect row = nextFieldRow();
+            if (visible(row.y(), row.height()) && ui.button(foldKey + ":burst", "Preview Burst", row)) emitter.emit();
+        }
         if (component instanceof AudioSource source) {
-            previewSoundButton(ui, foldKey, source.clip, source.volume);
+            previewSoundButton(ui, foldKey, source.clip, source.volume, source.group);
         }
         y += 6f;
     }
 
-    private void previewSoundButton(Ui ui, String key, String clip, float volume) {
+    private void addFrameEvent(Ui ui, SceneDocument doc, Model3D model, String id) {
+        Rect row = nextFieldRow();
+        if (!visible(row.y(), row.height()) || !ui.button(id + ":event", "Add Frame Event", row)) return;
+        AnimationEvent marker = new AnimationEvent();
+        marker.frame = rigInspector.selectedFrame(model);
+        marker.clip = model.clip;
+        if (marker.clip < 0 && model.rigAnimation().isEmpty() && !model.loaded().getAnimationClips().isEmpty()) {
+            marker.clip = 0;
+        }
+        doc.addComponent(model.entity(), marker);
+    }
+
+    private void previewSoundButton(Ui ui, String key, String clip, float volume, AudioMixer.Group group) {
         if (ui.button(key + ":preview", "Preview Clip", new Rect(left, y, Math.min(200f, width), 28f))) {
-            studio.previewSound(clip, volume);
+            studio.previewSound(clip, volume, group);
         }
         y += 36f;
     }
@@ -1378,7 +1428,7 @@ final class InspectorPanel {
             }
             case AUDIO -> {
                 if (AssetKind.extension(file).equals("ogg")) {
-                    previewSoundButton(ui, "assetSound", studio.assetPath(file), 1f);
+                    previewSoundButton(ui, "assetSound", studio.assetPath(file), 1f, AudioMixer.Group.SFX);
                     assetUsages(ui, file.toAbsolutePath().normalize(), kind);
                 } else {
                     ui.text("Audio sources use Ogg Vorbis (.ogg).", left, y, Theme.SMALL_SCALE, Theme.TEXT_MUTED);

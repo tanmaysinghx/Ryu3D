@@ -1,0 +1,143 @@
+{
+  "format": "scene-prefab-v1",
+  "entities": [
+    {
+      "id": "pilot",
+      "name": "Pilot",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.CharacterController3D",
+          "enabled": true,
+          "fields": {
+            "moveSpeed": 4.4,
+            "sprintMultiplier": 1.8
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.ThirdPersonController",
+          "enabled": true,
+          "fields": {
+            "distance": 8.5,
+            "pivotHeight": 1.58,
+            "captureOnClick": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "suit",
+      "name": "Courier suit",
+      "parent": "pilot",
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Model3D",
+          "enabled": true,
+          "fields": {
+            "path": "models/Courier.glb",
+            "controller": "animations/Courier.animator.json"
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+          "enabled": true,
+          "fields": {
+            "shape": "PUFF",
+            "blend": "ALPHA",
+            "tint": "#B6D6DAFF",
+            "count": 5,
+            "lifetime": 0.35,
+            "speed": 0.65,
+            "size": 0.055
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.audio.AudioSource",
+          "enabled": true,
+          "fields": {
+            "clip": "audio/Bootstep.ogg",
+            "group": "SFX",
+            "volume": 0.46,
+            "playOnStart": false
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.animation.AnimationEvent",
+          "enabled": true,
+          "fields": {
+            "clip": 1,
+            "frame": 6,
+            "triggered": [
+              {
+                "entity": "suit",
+                "component": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+                "method": "emit"
+              },
+              {
+                "entity": "suit",
+                "component": "org.zeronura.nulzs.audio.AudioSource",
+                "method": "play"
+              }
+            ]
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.animation.AnimationEvent",
+          "enabled": true,
+          "fields": {
+            "clip": 2,
+            "frame": 4,
+            "triggered": [
+              {
+                "entity": "suit",
+                "component": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+                "method": "emit"
+              },
+              {
+                "entity": "suit",
+                "component": "org.zeronura.nulzs.audio.AudioSource",
+                "method": "play"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -177,6 +177,8 @@ final class RigAnimatorInspector {
         }
     }
 
+    int selectedFrame(Model3D model) { return model == previewModel ? frame : 0; }
+
     private void seek(int frame) {
         playingPreview = false;
         this.frame = frame;

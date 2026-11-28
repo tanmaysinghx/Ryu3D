@@ -2,6 +2,7 @@ package org.zeronura.nulzs.core;
 
 import org.zeronura.nulzs.Window;
 import org.zeronura.nulzs.audio.AudioSystem;
+import org.zeronura.nulzs.audio.AudioMixer;
 import org.zeronura.nulzs.debug.DebugMode;
 import org.zeronura.nulzs.graphics2d.Color;
 import org.zeronura.nulzs.graphics2d.SpriteBatch;
@@ -141,6 +142,7 @@ public final class Engine {
             }
             input.setTouchMode(Boolean.getBoolean("engine.touch"));
             reloadProjectInputActions();
+            loadProjectMix();
             initialGame.configureWindow(this);
             framebufferWidth = window.getWidth();
             framebufferHeight = window.getHeight();
@@ -433,6 +435,7 @@ public final class Engine {
         settings = UserSettings.load(UserSettings.fileFor(nextConfig), nextConfig);
         // The next game's controls start from the defaults and its own saved changes, not this game's.
         reloadProjectInputActions();
+        loadProjectMix();
         configureWindowAfterSwap = deferPendingWindow;
         if (!configureWindowAfterSwap) {
             next.configureWindow(this);
@@ -507,6 +510,18 @@ public final class Engine {
         map.restore(settings.bindings());
     }
 
+    private void loadProjectMix() {
+        AudioMixer mix = AudioMixer.UNITY;
+        if (!assets.roots().isEmpty()) {
+            try {
+                mix = AudioMixer.read(assets.roots().getFirst().resolve(AudioMixer.FILE));
+            } catch (java.io.IOException | IllegalArgumentException e) {
+                System.err.println("[Audio] Could not load project mixer: " + e.getMessage());
+            }
+        }
+        audio.setProjectMix(mix);
+    }
+
     /** The running game's player settings. Change them, then call {@link #applySettings()}. */
     public UserSettings settings() {
         return settings;
@@ -528,7 +543,7 @@ public final class Engine {
             window.setVsync(settings.vsync());
         }
         audio.setVolumes(settings.masterVolume(), settings.musicVolume(), settings.ambienceVolume(),
-                settings.effectsVolume());
+                settings.effectsVolume(), settings.uiVolume());
         Texture.setAnisotropy(settings.textureFiltering());
         input.actions().restore(settings.bindings());
     }

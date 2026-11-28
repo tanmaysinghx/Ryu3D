@@ -48,6 +48,16 @@ Press **Play** (`Ctrl+P`) in the editor to test inside the viewport, or launch t
 
 Running `./engine` or the IntelliJ `GameEngine` configuration with no arguments opens the compact **Project Hub**. Choose **Studio** to edit a project or **Play** to run it.
 
+### Play the Skyglass Relay tutorial
+
+![The Skyglass courier on the relay deck, facing the armillary transmitter above the mountains](samples/Skyglass/preview.jpg)
+
+In **Project Hub → Learn Ryu3D**, choose **Open Skyglass Relay tutorial**, then press **Play**. Restore the observatory’s three relays, dodge a patrol drone, and time three transmissions at the radio desk. Collect all three optional weather capsules in a clean run to earn *Master courier*.
+
+Stop Play and open **Field guide** in the Studio toolbar. Twelve exercises link directly to editable objects. Each gives you a change to make and a result to look for. The bundled sample works offline and reopens your own workshop copy. [Read the field guide](samples/Skyglass/FIELD_GUIDE.md)
+
+From a source checkout, run `./engine sample` to create the project, then `./engine run Skyglass` or `./engine editor Skyglass`. If that folder name is taken, the sample command prints the name of the copy it used.
+
 ### Launcher Commands
 
 | Command | Description |
@@ -96,7 +106,15 @@ a score counter and a win condition. Compile it and tell me how to play.”
 New projects include `AGENTS.md` and `CLAUDE.md` with the engine layout and build instructions.
 After the agent writes files, choose **Assets → Refresh**, click **Compile**, reopen the changed scene, and press **Play**.
 
-**Audio Source.** Drag an Ogg Vorbis (`.ogg`) clip from the Project tray onto an entity, or choose **Add Component → Audio → Audio Source** and pick a clip. Use **Preview Clip** to audition it at the component's volume. **Play On Start** plays it once when the entity first runs. A 3D source plays at the entity’s world position, with the scene camera as listener. Scripts can trigger it again with `source.play()`. Select the clip file to see **Inspector → Used By** and jump to an entity. Clips renamed or moved in the Project tray retain their scene and prefab references.
+**Audio Source.** Drag an Ogg Vorbis (`.ogg`) clip from the Project tray onto an entity, or choose **Add Component → Audio → Audio Source** and pick a clip. Use **Preview Clip** to audition it at the component's volume. **Play On Start** plays it once when the entity first runs. The default SFX group positions sounds at the entity in 3D. Music and UI play at the listener and preserve stereo. Scripts can trigger it again with `source.play()`. Select the clip file to see **Inspector → Used By** and jump to an entity. Clips renamed or moved in the Project tray retain their scene and prefab references.
+
+**Mix project audio.** Open **Tools → Audio Mixer**, choose an Ogg clip, and click **Audition** beside Music, SFX, or UI. Adjust each group from 0 to 100 while listening. **Save Mix** writes `assets/settings/audio-mixer.json`. Choose **Cancel** to restore the previous levels. Each Audio Source has a **Group** field. Streamed music uses the same Music level. The player's volume settings apply on top of the project mix.
+
+**Time a footstep and dust puff.**
+
+1. On a skinned **Model 3D**, open **3D Animator → Add Frame Event**. In the new Animation Event component, choose the walking clip and enter the foot-contact frame. The editor counts from zero at 30 frames per second. For a standalone FK/IK track, choose **Authored rig**.
+2. Add an **Audio Source** at the footstep location, assign an Ogg clip, choose **SFX**, and clear **Play On Start**. Add a **Particle Emitter 3D** there and use **Preview Burst** to check its shape, tint, speed, and lifetime.
+3. Wire the marker's **Triggered** signal to `AudioSource.play()` and `ParticleEmitter3D.emit()` in the Inspector or Connections view. Save and press **Play**. Each time playback crosses that frame, both effects fire. During a controller crossfade, the incoming clip owns the markers.
 
 **Start with a playable character.** In the Project Hub, leave **Third-person starter** checked. Open the project in Studio and press **Play**. WASD or the left stick moves, Shift or L3 sprints, and Space or gamepad A jumps. Click the game view to orbit with the mouse and press Escape to release it. The player is a linked prefab in `assets/prefabs/ThirdPersonPlayer.prefab`. To add it to an existing 3D scene, choose **Create → Third-Person Player**. This command disables the scene's fixed Camera View 3D components so the follow camera controls the view.
 

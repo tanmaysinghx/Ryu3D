@@ -22,7 +22,7 @@ import java.util.stream.Stream;
  * were last compiled (and whatever they need that is out of date), into the same classes folder Maven uses, so a script
  * is ready a second or two after it is saved.
  */
-final class ScriptCompiler {
+public final class ScriptCompiler {
 
     record Problem(Path file, long line, long column, String message, boolean error) {
     }
@@ -31,6 +31,14 @@ final class ScriptCompiler {
     }
 
     private ScriptCompiler() {
+    }
+
+    public static void compileProject(Path sources, Path classes) throws IOException {
+        Result result = compile(stale(sources, sources, classes), sources, classes, System.getProperty("java.class.path"));
+        if (!result.ok()) {
+            String detail = result.problems().isEmpty() ? result.note() : result.problems().getFirst().message();
+            throw new IOException("Could not compile the project: " + detail);
+        }
     }
 
     static boolean available() {

@@ -291,7 +291,11 @@ public final class SettingsView {
             settings.setEffectsVolume(value);
             changed(false);
         }
-        rows.note("Master scales the other three: music, the world's ambience (wind, rain, water) and sound effects.");
+        value = volume(rows, "Interface", "ui", settings.uiVolume());
+        if (value != settings.uiVolume()) {
+            settings.setUiVolume(value);
+            changed(false);
+        }
     }
 
     private static float volume(SettingsRows rows, String label, String id, float value) {

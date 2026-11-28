@@ -555,7 +555,7 @@ public final class ProjectHub implements Game {
             Rect header = new Rect(panel.x(), panel.y(), panel.width(), headerH);
             gui.rect(header, Color.rgb(0x1E222A));
             gui.rect(new Rect(header.x(), header.y() + header.height() - 1f, header.width(), 1f), BORDER);
-            gui.text("Quick Reference", header.x() + pad, header.centerY() - gui.textHeight(2.2f) * 0.5f, 2.2f, Color.WHITE);
+            gui.text("Learn Ryu3D", header.x() + pad, header.centerY() - gui.textHeight(2.2f) * 0.5f, 2.2f, Color.WHITE);
 
             String[][] rows = {
                     {"./engine editor MyGame", "Open in Studio"},
@@ -566,6 +566,18 @@ public final class ProjectHub implements Game {
                     {"F12", "Take screenshot"},
             };
             float y = panel.y() + headerH + 16f;
+            if (gui.button("skyglass-workshop", "Open Skyglass Relay tutorial",
+                    new Rect(panel.x() + pad, y, panel.width() - 2f * pad, 36f))) {
+                try {
+                    ProjectInfo sample = SkyglassSample.open(projectsRoot);
+                    refresh();
+                    engine().switchGame(new org.zeronura.nulzs.studio.Studio(sample),
+                            org.zeronura.nulzs.studio.Studio.configFor(sample), true);
+                } catch (IOException ex) {
+                    report("Could not open Skyglass: " + ex.getMessage(), false);
+                }
+            }
+            y += 50f;
             float lineH = 28f;
             // Use most of the panel width for the left col so commands aren't truncated
             float colW = Math.min(panel.width() * 0.55f, 230f);

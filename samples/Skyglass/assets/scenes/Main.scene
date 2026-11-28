@@ -1,0 +1,2420 @@
+{
+  "format": 1,
+  "settings": {
+    "mode": "WORLD_3D",
+    "lighting": "SUNSET",
+    "shadows": true,
+    "groundCollision": true,
+    "groundHeight": 0,
+    "background": "#101C27FF"
+  },
+  "entities": [
+    {
+      "id": "pilot",
+      "name": "Pilot",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        13
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.CharacterController3D",
+          "enabled": true,
+          "fields": {
+            "moveSpeed": 4.4,
+            "sprintMultiplier": 1.8
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.ThirdPersonController",
+          "enabled": true,
+          "fields": {
+            "distance": 8.5,
+            "pivotHeight": 1.58,
+            "captureOnClick": true
+          }
+        }
+      ],
+      "prefab": {
+        "asset": "prefabs/Courier.prefab",
+        "node": "pilot",
+        "root": true,
+        "base": {
+          "active": true,
+          "tags": [],
+          "org.zeronura.nulzs.graphics3d.CharacterController3D/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.CharacterController3D/moveSpeed": 4.4,
+          "org.zeronura.nulzs.graphics3d.CharacterController3D/sprintMultiplier": 1.8,
+          "org.zeronura.nulzs.graphics3d.ThirdPersonController/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.ThirdPersonController/distance": 8.5,
+          "org.zeronura.nulzs.graphics3d.ThirdPersonController/pivotHeight": 1.58,
+          "org.zeronura.nulzs.graphics3d.ThirdPersonController/captureOnClick": true
+        }
+      }
+    },
+    {
+      "id": "suit",
+      "name": "Courier suit",
+      "parent": "pilot",
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Model3D",
+          "enabled": true,
+          "fields": {
+            "path": "models/Courier.glb",
+            "controller": "animations/Courier.animator.json"
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+          "enabled": true,
+          "fields": {
+            "shape": "PUFF",
+            "blend": "ALPHA",
+            "tint": "#B6D6DAFF",
+            "count": 5,
+            "lifetime": 0.35,
+            "speed": 0.65,
+            "size": 0.055
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.audio.AudioSource",
+          "enabled": true,
+          "fields": {
+            "clip": "audio/Bootstep.ogg",
+            "group": "SFX",
+            "volume": 0.46,
+            "playOnStart": false
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.animation.AnimationEvent",
+          "enabled": true,
+          "fields": {
+            "clip": 1,
+            "frame": 6,
+            "triggered": [
+              {
+                "entity": "suit",
+                "component": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+                "method": "emit"
+              },
+              {
+                "entity": "suit",
+                "component": "org.zeronura.nulzs.audio.AudioSource",
+                "method": "play"
+              }
+            ]
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.animation.AnimationEvent",
+          "enabled": true,
+          "fields": {
+            "clip": 2,
+            "frame": 4,
+            "triggered": [
+              {
+                "entity": "suit",
+                "component": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+                "method": "emit"
+              },
+              {
+                "entity": "suit",
+                "component": "org.zeronura.nulzs.audio.AudioSource",
+                "method": "play"
+              }
+            ]
+          }
+        }
+      ],
+      "prefab": {
+        "asset": "prefabs/Courier.prefab",
+        "node": "suit",
+        "root": false,
+        "base": {
+          "active": true,
+          "tags": [],
+          "name": "Courier suit",
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "org.zeronura.nulzs.graphics3d.Model3D/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.Model3D/path": "models/Courier.glb",
+          "org.zeronura.nulzs.graphics3d.Model3D/controller": "animations/Courier.animator.json",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/shape": "PUFF",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/blend": "ALPHA",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/tint": "#B6D6DAFF",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/count": 5,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/lifetime": 0.35,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/speed": 0.65,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/size": 0.055,
+          "org.zeronura.nulzs.audio.AudioSource/@enabled": true,
+          "org.zeronura.nulzs.audio.AudioSource/clip": "audio/Bootstep.ogg",
+          "org.zeronura.nulzs.audio.AudioSource/group": "SFX",
+          "org.zeronura.nulzs.audio.AudioSource/volume": 0.46,
+          "org.zeronura.nulzs.audio.AudioSource/playOnStart": false
+        }
+      }
+    },
+    {
+      "id": "deck",
+      "name": "Observatory and alpine horizon",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Model3D",
+          "enabled": true,
+          "fields": {
+            "path": "models/Observatory.glb"
+          }
+        }
+      ]
+    },
+    {
+      "id": "west",
+      "name": "West relay",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -5,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Model3D",
+          "enabled": true,
+          "fields": {
+            "path": "models/Relay.glb"
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.audio.AudioSource",
+          "enabled": true,
+          "fields": {
+            "clip": "audio/RelayChime.ogg",
+            "group": "UI",
+            "volume": 0.65,
+            "playOnStart": false
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+          "enabled": true,
+          "fields": {
+            "shape": "SPARKLE",
+            "blend": "ADDITIVE",
+            "tint": "#A6FFE1FF",
+            "count": 60,
+            "lifetime": 1.3,
+            "speed": 4.8,
+            "size": 0.115
+          }
+        }
+      ],
+      "prefab": {
+        "asset": "prefabs/Relay.prefab",
+        "node": "pad",
+        "root": true,
+        "base": {
+          "active": true,
+          "tags": [],
+          "org.zeronura.nulzs.graphics3d.Model3D/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.Model3D/path": "models/Relay.glb",
+          "org.zeronura.nulzs.audio.AudioSource/@enabled": true,
+          "org.zeronura.nulzs.audio.AudioSource/clip": "audio/RelayChime.ogg",
+          "org.zeronura.nulzs.audio.AudioSource/group": "UI",
+          "org.zeronura.nulzs.audio.AudioSource/volume": 0.65,
+          "org.zeronura.nulzs.audio.AudioSource/playOnStart": false,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/shape": "SPARKLE",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/blend": "ADDITIVE",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/tint": "#A6FFE1FF",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/count": 60,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/lifetime": 1.3,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/speed": 4.8,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/size": 0.115
+        }
+      }
+    },
+    {
+      "id": "east",
+      "name": "East relay",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        5,
+        0,
+        -8
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Model3D",
+          "enabled": true,
+          "fields": {
+            "path": "models/Relay.glb"
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.audio.AudioSource",
+          "enabled": true,
+          "fields": {
+            "clip": "audio/RelayChime.ogg",
+            "group": "UI",
+            "volume": 0.65,
+            "playOnStart": false
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+          "enabled": true,
+          "fields": {
+            "shape": "SPARKLE",
+            "blend": "ADDITIVE",
+            "tint": "#A6FFE1FF",
+            "count": 60,
+            "lifetime": 1.3,
+            "speed": 4.8,
+            "size": 0.115
+          }
+        }
+      ],
+      "prefab": {
+        "asset": "prefabs/Relay.prefab",
+        "node": "pad",
+        "root": true,
+        "base": {
+          "active": true,
+          "tags": [],
+          "org.zeronura.nulzs.graphics3d.Model3D/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.Model3D/path": "models/Relay.glb",
+          "org.zeronura.nulzs.audio.AudioSource/@enabled": true,
+          "org.zeronura.nulzs.audio.AudioSource/clip": "audio/RelayChime.ogg",
+          "org.zeronura.nulzs.audio.AudioSource/group": "UI",
+          "org.zeronura.nulzs.audio.AudioSource/volume": 0.65,
+          "org.zeronura.nulzs.audio.AudioSource/playOnStart": false,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/shape": "SPARKLE",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/blend": "ADDITIVE",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/tint": "#A6FFE1FF",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/count": 60,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/lifetime": 1.3,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/speed": 4.8,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/size": 0.115
+        }
+      }
+    },
+    {
+      "id": "dish",
+      "name": "Dish relay",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        -20
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Model3D",
+          "enabled": true,
+          "fields": {
+            "path": "models/Relay.glb"
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.audio.AudioSource",
+          "enabled": true,
+          "fields": {
+            "clip": "audio/RelayChime.ogg",
+            "group": "UI",
+            "volume": 0.65,
+            "playOnStart": false
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+          "enabled": true,
+          "fields": {
+            "shape": "SPARKLE",
+            "blend": "ADDITIVE",
+            "tint": "#A6FFE1FF",
+            "count": 60,
+            "lifetime": 1.3,
+            "speed": 4.8,
+            "size": 0.115
+          }
+        }
+      ],
+      "prefab": {
+        "asset": "prefabs/Relay.prefab",
+        "node": "pad",
+        "root": true,
+        "base": {
+          "active": true,
+          "tags": [],
+          "org.zeronura.nulzs.graphics3d.Model3D/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.Model3D/path": "models/Relay.glb",
+          "org.zeronura.nulzs.audio.AudioSource/@enabled": true,
+          "org.zeronura.nulzs.audio.AudioSource/clip": "audio/RelayChime.ogg",
+          "org.zeronura.nulzs.audio.AudioSource/group": "UI",
+          "org.zeronura.nulzs.audio.AudioSource/volume": 0.65,
+          "org.zeronura.nulzs.audio.AudioSource/playOnStart": false,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/shape": "SPARKLE",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/blend": "ADDITIVE",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/tint": "#A6FFE1FF",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/count": 60,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/lifetime": 1.3,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/speed": 4.8,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/size": 0.115
+        }
+      }
+    },
+    {
+      "id": "locator",
+      "name": "Active relay marker",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -5,
+        0,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Model3D",
+          "enabled": true,
+          "fields": {
+            "path": "models/Locator.glb"
+          }
+        }
+      ]
+    },
+    {
+      "id": "arc",
+      "name": "Live arc strip",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0.032,
+        -1.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              17.85,
+              0.048,
+              1.04
+            ],
+            "color": "#D06C40FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe-8",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        -8,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe-7",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        -7,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe-6",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        -6,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe-5",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        -5,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe-4",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        -4,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe-3",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        -3,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe-2",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        -2,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe-1",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        -1,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe0",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe1",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        1,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe2",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        2,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe3",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        3,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe4",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        4,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe5",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        5,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe6",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        6,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe7",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        7,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripe8",
+      "name": "Ceramic insulator",
+      "parent": "arc",
+      "active": true,
+      "tags": [],
+      "position": [
+        8,
+        0.046,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              0.14,
+              0.04,
+              1.03
+            ],
+            "color": "#FFD595FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "crate-3",
+      "name": "Equipment housing",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -3,
+        0.65,
+        -7
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              1.8,
+              1.3,
+              1.35
+            ],
+            "color": "#47767BFF"
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.BoxCollider3D",
+          "enabled": true,
+          "fields": {
+            "halfExtents": [
+              0.9,
+              0.65,
+              0.675
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "crate2",
+      "name": "Equipment housing",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        2,
+        0.65,
+        -14
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CUBE",
+            "size": [
+              1.8,
+              1.3,
+              1.35
+            ],
+            "color": "#47767BFF"
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.BoxCollider3D",
+          "enabled": true,
+          "fields": {
+            "halfExtents": [
+              0.9,
+              0.65,
+              0.675
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "nav",
+      "name": "Navigation surface",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        -6
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.navigation.NavigationSurface",
+          "enabled": true,
+          "fields": {
+            "columns": 18,
+            "rows": 24,
+            "cellSize": 1
+          },
+          "data": {
+            "columns": 18,
+            "rows": 24,
+            "size": 1,
+            "x": -9,
+            "z": -18,
+            "step": 0.5,
+            "cells": "...............................................................####..............####...................................................................................................####..............####..................................................................................................................................................................................................................................",
+            "heights": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "route",
+      "name": "Patrol Route",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": []
+    },
+    {
+      "id": "left",
+      "name": "West turn",
+      "parent": "route",
+      "active": true,
+      "tags": [],
+      "position": [
+        -6,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": []
+    },
+    {
+      "id": "right",
+      "name": "East turn",
+      "parent": "route",
+      "active": true,
+      "tags": [],
+      "position": [
+        6,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": []
+    },
+    {
+      "id": "warden",
+      "name": "Survey drone",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -6,
+        0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Model3D",
+          "enabled": true,
+          "fields": {
+            "path": "models/Warden.glb"
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.navigation.NavigationAgent",
+          "enabled": true,
+          "fields": {
+            "surface": {
+              "entity": "nav",
+              "component": "org.zeronura.nulzs.navigation.NavigationSurface"
+            },
+            "patrolRoute": "route",
+            "speed": 2.6,
+            "waitSeconds": 0.35
+          }
+        }
+      ]
+    },
+    {
+      "id": "mission",
+      "name": "Deck mission",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.ryu3d.samples.skyglass.scripts.RelayMission",
+          "enabled": true,
+          "fields": {
+            "pilot": "pilot",
+            "westRelay": "west",
+            "eastRelay": "east",
+            "dishRelay": "dish",
+            "arcStrip": "arc",
+            "locator": "locator",
+            "sentinel": "warden"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sample0",
+      "name": "Weather capsule 1",
+      "parent": null,
+      "active": true,
+      "tags": [
+        "weather-sample"
+      ],
+      "position": [
+        6,
+        0.9,
+        7
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CONE",
+            "size": [
+              0.55,
+              0.75,
+              0.55
+            ],
+            "color": "#FFDD88FF"
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.audio.AudioSource",
+          "enabled": true,
+          "fields": {
+            "clip": "audio/BandLock.ogg",
+            "group": "UI",
+            "volume": 0.65,
+            "playOnStart": false
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+          "enabled": true,
+          "fields": {
+            "shape": "SPARKLE",
+            "blend": "ADDITIVE",
+            "tint": "#A6FFE1FF",
+            "count": 60,
+            "lifetime": 1.3,
+            "speed": 4.8,
+            "size": 0.115
+          }
+        }
+      ]
+    },
+    {
+      "id": "cap0",
+      "name": "Capsule collar",
+      "parent": "sample0",
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        -0.29,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CYLINDER",
+            "size": [
+              0.53,
+              0.12,
+              0.53
+            ],
+            "color": "#508B8BFF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sample1",
+      "name": "Weather capsule 2",
+      "parent": null,
+      "active": true,
+      "tags": [
+        "weather-sample"
+      ],
+      "position": [
+        -6,
+        0.9,
+        -10
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CONE",
+            "size": [
+              0.55,
+              0.75,
+              0.55
+            ],
+            "color": "#FFDD88FF"
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.audio.AudioSource",
+          "enabled": true,
+          "fields": {
+            "clip": "audio/BandLock.ogg",
+            "group": "UI",
+            "volume": 0.65,
+            "playOnStart": false
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+          "enabled": true,
+          "fields": {
+            "shape": "SPARKLE",
+            "blend": "ADDITIVE",
+            "tint": "#A6FFE1FF",
+            "count": 60,
+            "lifetime": 1.3,
+            "speed": 4.8,
+            "size": 0.115
+          }
+        }
+      ]
+    },
+    {
+      "id": "cap1",
+      "name": "Capsule collar",
+      "parent": "sample1",
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        -0.29,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CYLINDER",
+            "size": [
+              0.53,
+              0.12,
+              0.53
+            ],
+            "color": "#508B8BFF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sample2",
+      "name": "Weather capsule 3",
+      "parent": null,
+      "active": true,
+      "tags": [
+        "weather-sample"
+      ],
+      "position": [
+        6,
+        0.9,
+        -18
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CONE",
+            "size": [
+              0.55,
+              0.75,
+              0.55
+            ],
+            "color": "#FFDD88FF"
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.audio.AudioSource",
+          "enabled": true,
+          "fields": {
+            "clip": "audio/BandLock.ogg",
+            "group": "UI",
+            "volume": 0.65,
+            "playOnStart": false
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+          "enabled": true,
+          "fields": {
+            "shape": "SPARKLE",
+            "blend": "ADDITIVE",
+            "tint": "#A6FFE1FF",
+            "count": 60,
+            "lifetime": 1.3,
+            "speed": 4.8,
+            "size": 0.115
+          }
+        }
+      ]
+    },
+    {
+      "id": "cap2",
+      "name": "Capsule collar",
+      "parent": "sample2",
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        -0.29,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CYLINDER",
+            "size": [
+              0.53,
+              0.12,
+              0.53
+            ],
+            "color": "#508B8BFF"
+          }
+        }
+      ]
+    }
+  ],
+  "canvas": {
+    "start": "HUD",
+    "widgets": [
+      {
+        "page": "HUD",
+        "kind": "HEALTH_BAR",
+        "text": "SKYGLASS    /    RELAYS ONLINE",
+        "anchor": "TOP_LEFT",
+        "x": 18,
+        "y": 16,
+        "width": 456,
+        "height": 51,
+        "binding": "network"
+      },
+      {
+        "page": "HUD",
+        "kind": "BUTTON",
+        "text": "Field notes",
+        "anchor": "TOP_RIGHT",
+        "x": -18,
+        "y": 16,
+        "width": 140,
+        "height": 37,
+        "binding": "",
+        "action": "PAUSE"
+      },
+      {
+        "page": "HUD",
+        "kind": "CALLOUT",
+        "text": "Reach the west relay.",
+        "anchor": "BOTTOM_LEFT",
+        "x": 18,
+        "y": -94,
+        "width": 905,
+        "height": 34,
+        "binding": "order"
+      },
+      {
+        "page": "HUD",
+        "kind": "CALLOUT",
+        "text": "WASD / Move     Shift / Sprint     Space / Jump     Esc / Field notes",
+        "anchor": "BOTTOM_LEFT",
+        "x": 18,
+        "y": -50,
+        "width": 905,
+        "height": 34,
+        "binding": "practice"
+      },
+      {
+        "page": "PAUSE",
+        "kind": "LABEL",
+        "text": "Skyglass Relay  /  Field notes",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -155,
+        "width": 780,
+        "height": 64,
+        "binding": ""
+      },
+      {
+        "page": "PAUSE",
+        "kind": "CALLOUT",
+        "text": "Practice in Studio",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -83,
+        "width": 820,
+        "height": 40,
+        "binding": "notes"
+      },
+      {
+        "page": "PAUSE",
+        "kind": "BUTTON",
+        "text": "Resume fieldwork",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 0,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "RESUME",
+        "target": ""
+      },
+      {
+        "page": "PAUSE",
+        "kind": "BUTTON",
+        "text": "Restart this scene",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 58,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "RESTART",
+        "target": ""
+      },
+      {
+        "page": "PAUSE",
+        "kind": "BUTTON",
+        "text": "Open the practice garden",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 116,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "LOAD_SCENE",
+        "target": "scenes/Garden.scene"
+      },
+      {
+        "page": "TITLE",
+        "kind": "LABEL",
+        "text": "Deck network restored",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -132,
+        "width": 900,
+        "height": 70,
+        "binding": ""
+      },
+      {
+        "page": "TITLE",
+        "kind": "CALLOUT",
+        "text": "Mission result",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -54,
+        "width": 780,
+        "height": 42,
+        "binding": "result"
+      },
+      {
+        "page": "TITLE",
+        "kind": "BUTTON",
+        "text": "Tune the uplink",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 30,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "LOAD_SCENE",
+        "target": "scenes/Uplink.scene"
+      },
+      {
+        "page": "TITLE",
+        "kind": "BUTTON",
+        "text": "Replay this scene",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 87,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "RESTART",
+        "target": ""
+      },
+      {
+        "page": "PAUSE",
+        "kind": "CALLOUT",
+        "text": "WASD / Move     Shift / Sprint     Space / Jump     Collect three gold capsules for Master courier.",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -35,
+        "width": 820,
+        "height": 32,
+        "binding": ""
+      },
+      {
+        "page": "HUD",
+        "kind": "CALLOUT",
+        "text": "WASD  Move     Shift  Sprint     Space  Jump",
+        "anchor": "TOP_LEFT",
+        "x": 18,
+        "y": 73,
+        "width": 385,
+        "height": 30,
+        "binding": ""
+      }
+    ]
+  },
+  "editor": {
+    "camera": {
+      "pivot": [
+        0,
+        2,
+        -4
+      ],
+      "distance": 33,
+      "yaw": -1.9547687622336491,
+      "pitch": -0.3490658503988659
+    }
+  }
+}

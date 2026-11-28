@@ -11,6 +11,8 @@ import org.zeronura.nulzs.physics.AABB;
 import org.zeronura.nulzs.physics.PhysicsWorld;
 import org.zeronura.nulzs.physics.SolidField;
 import org.zeronura.nulzs.render.Camera;
+import org.zeronura.nulzs.render.ParticleSystem;
+import org.zeronura.nulzs.render.ParticleEffect;
 import org.zeronura.nulzs.render.FoliageMaterial;
 import org.zeronura.nulzs.render.GroundTextures;
 import org.zeronura.nulzs.render.LitImpostor;
@@ -92,6 +94,34 @@ public final class World3D {
     private boolean visible = true;
     private SkyDome sky;
     private TerrainSurface terrain;
+    private ParticleSystem particles;
+    private float particleTimeLeft;
+    private final Vector3f particleTint = new Vector3f();
+    private final Vector3f glowTint = new Vector3f(1);
+
+    public void emitParticles(ParticleEffect effect, Vector3f at) {
+        if (particles == null) particles = new ParticleSystem(2048, 0x525955L);
+        particles.emit(effect, at);
+        particleTimeLeft = Math.max(particleTimeLeft, effect.lifeMax());
+    }
+
+    public void updateParticles(float dt) {
+        if (particleTimeLeft > 0 && dt > 0) {
+            particles.update(dt);
+            particleTimeLeft -= dt;
+        }
+    }
+
+    public void clearParticles() {
+        if (particles != null) {
+            particles.delete();
+            particles = null;
+        }
+        particleTimeLeft = 0;
+    }
+
+    public int liveParticles() { return particles == null ? 0 : particles.liveCount(); }
+
     private float groundPlaneY = Float.NaN;
     private Color waterColor = Color.rgb(0x2F7FB0);
     private StaticMesh waterMesh;
@@ -685,6 +715,10 @@ public final class World3D {
             pass.renderTransparent(renderer, camera, frameLighting);
             DebugMode.end();
         }
+        if (particleTimeLeft > 0) {
+            particleTint.set(frameLighting.ambientColor()).add(frameLighting.sunColor()).min(glowTint);
+            particles.render(camera, particleTint, glowTint);
+        }
         DebugMode.end();
     }
 
@@ -810,6 +844,7 @@ public final class World3D {
     }
 
     public void dispose() {
+        clearParticles();
         if (terrain != null) {
             terrain.close();
             terrain = null;

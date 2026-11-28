@@ -7,12 +7,13 @@ import org.zeronura.nulzs.scene.Range;
 
 import java.io.UncheckedIOException;
 
-/** Plays a one-shot Ogg Vorbis clip at the entity's world position in 3D, or at the listener in 2D. */
+/** Plays an Ogg one-shot through the selected mixer group. 3D SFX are positioned at the entity. */
 public class AudioSource extends Component {
     @Asset({"ogg"})
     public String clip = "";
     @Range(min = 0, max = 1)
     public float volume = 1f;
+    public AudioMixer.Group group = AudioMixer.Group.SFX;
     public boolean playOnStart = true;
 
     @Override
@@ -23,12 +24,12 @@ public class AudioSource extends Component {
     public void play() {
         if (engine() == null || clip == null || clip.isBlank()) return;
         try {
-            AudioClip sound = engine().assets().sound(clip.trim());
+            AudioClip sound = engine().assets().sound(clip.trim(), group != AudioMixer.Group.SFX);
             float gain = Math.clamp(volume, 0f, 1f);
-            if (scene().has3D()) {
+            if (group == AudioMixer.Group.SFX && scene().has3D()) {
                 engine().audio().playAt(sound, transform().worldPosition(new Vector3f()), gain, 1f, 1f, 100f);
             } else {
-                engine().audio().playUi(sound, gain, 1f);
+                engine().audio().playRelative(sound, gain, 1f, group);
             }
         } catch (UncheckedIOException | IllegalArgumentException e) {
             System.err.println("[AudioSource] " + entity().name() + ": " + e.getMessage());

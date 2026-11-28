@@ -1,0 +1,1930 @@
+{
+  "format": 1,
+  "settings": {
+    "mode": "FLAT_2D",
+    "lighting": "SUNSET",
+    "shadows": true,
+    "groundCollision": true,
+    "groundHeight": 0,
+    "background": "#101C27FF"
+  },
+  "entities": [
+    {
+      "id": "pcb",
+      "name": "Circuit board",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -208,
+        -72,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.TileMap2D",
+          "enabled": true,
+          "fields": {
+            "tileset": "sprites/CircuitTiles.png",
+            "columns": 26,
+            "rows": 9,
+            "cellSize": 16,
+            "drawOrder": -3
+          },
+          "data": {
+            "columns": 26,
+            "rows": 9,
+            "layers": [
+              {
+                "name": "Copper traces",
+                "visible": true,
+                "tiles": "eJxjYCAdMJIBmciA5IBRtzExAAC48gDr"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "trim-70",
+      "name": "Instrument bezel",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        -70,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 420,
+            "height": 2,
+            "color": "#A9895BFF",
+            "layer": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "trim70",
+      "name": "Instrument bezel",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        70,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 420,
+            "height": 2,
+            "color": "#A9895BFF",
+            "layer": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-190",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -190,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-180",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -180,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-170",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -170,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-160",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -160,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-150",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -150,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 10,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-140",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -140,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-130",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -130,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-120",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -120,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-110",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -110,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-100",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -100,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 10,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-90",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -90,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-80",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -80,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-70",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -70,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-60",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -60,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-50",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -50,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 10,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-40",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -40,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-30",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -30,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-20",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -20,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick-10",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -10,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick0",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 10,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick10",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        10,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick20",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        20,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick30",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        30,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick40",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        40,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick50",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        50,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 10,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick60",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        60,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick70",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        70,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick80",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        80,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick90",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        90,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick100",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        100,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 10,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick110",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        110,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick120",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        120,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick130",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        130,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick140",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        140,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick150",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        150,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 10,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick160",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        160,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick170",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        170,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick180",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        180,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tick190",
+      "name": "Graduation",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        190,
+        42,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 1,
+            "height": 4,
+            "color": "#A9BDAFFF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "bus",
+      "name": "Waveguide",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 386,
+            "height": 2,
+            "color": "#729C99FF",
+            "layer": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "needle",
+      "name": "Sweep needle",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 2,
+            "height": 98,
+            "color": "#FFF4D7FF",
+            "layer": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "low",
+      "name": "Low receiver",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -114,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 46,
+            "height": 54,
+            "color": "#FFFFFFFF",
+            "layer": 1,
+            "image": "sprites/Receiver.png",
+            "pixelArt": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "mid",
+      "name": "Mid receiver",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        28,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 46,
+            "height": 54,
+            "color": "#FFFFFFFF",
+            "layer": 1,
+            "image": "sprites/Receiver.png",
+            "pixelArt": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "high",
+      "name": "High receiver",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        146,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 46,
+            "height": 54,
+            "color": "#FFFFFFFF",
+            "layer": 1,
+            "image": "sprites/Receiver.png",
+            "pixelArt": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "desk",
+      "name": "Signal desk",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.ryu3d.samples.skyglass.scripts.SignalDesk",
+          "enabled": true,
+          "fields": {
+            "needle": "needle",
+            "lowBand": "low",
+            "midBand": "mid",
+            "highBand": "high"
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.audio.AudioSource",
+          "enabled": true,
+          "fields": {
+            "clip": "audio/BandLock.ogg",
+            "group": "UI",
+            "volume": 0.65,
+            "playOnStart": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "chassis",
+      "name": "Radio chassis",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics2d.Sprite2D",
+          "enabled": true,
+          "fields": {
+            "width": 494,
+            "height": 216,
+            "color": "#FFFFFFFF",
+            "layer": -8,
+            "image": "sprites/RadioChassis.png",
+            "pixelArt": true
+          }
+        }
+      ]
+    }
+  ],
+  "canvas": {
+    "start": "HUD",
+    "widgets": [
+      {
+        "page": "HUD",
+        "kind": "HEALTH_BAR",
+        "text": "UPLINK    /    CARRIER LOCK",
+        "anchor": "TOP_LEFT",
+        "x": 18,
+        "y": 16,
+        "width": 385,
+        "height": 51,
+        "binding": "locks"
+      },
+      {
+        "page": "HUD",
+        "kind": "BUTTON",
+        "text": "Field notes",
+        "anchor": "TOP_RIGHT",
+        "x": -18,
+        "y": 16,
+        "width": 140,
+        "height": 37,
+        "binding": "",
+        "action": "PAUSE"
+      },
+      {
+        "page": "HUD",
+        "kind": "CALLOUT",
+        "text": "Lock the white needle onto the mint receiver.",
+        "anchor": "BOTTOM_LEFT",
+        "x": 18,
+        "y": -94,
+        "width": 905,
+        "height": 34,
+        "binding": "desk"
+      },
+      {
+        "page": "HUD",
+        "kind": "CALLOUT",
+        "text": "Input Actions  /  Rebind Transmit, then lock a band using the new control.",
+        "anchor": "BOTTOM_LEFT",
+        "x": 18,
+        "y": -50,
+        "width": 905,
+        "height": 34,
+        "binding": "practice"
+      },
+      {
+        "page": "PAUSE",
+        "kind": "LABEL",
+        "text": "Uplink  /  Field notes",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -155,
+        "width": 780,
+        "height": 64,
+        "binding": ""
+      },
+      {
+        "page": "PAUSE",
+        "kind": "CALLOUT",
+        "text": "Tile Map and Sprite Editor  /  Repaint a circuit tile or redraw the receiver face.",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -83,
+        "width": 820,
+        "height": 40,
+        "binding": "notes"
+      },
+      {
+        "page": "PAUSE",
+        "kind": "BUTTON",
+        "text": "Resume fieldwork",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 0,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "RESUME",
+        "target": ""
+      },
+      {
+        "page": "PAUSE",
+        "kind": "BUTTON",
+        "text": "Restart this scene",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 58,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "RESTART",
+        "target": ""
+      },
+      {
+        "page": "PAUSE",
+        "kind": "BUTTON",
+        "text": "Open the practice garden",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 116,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "LOAD_SCENE",
+        "target": "scenes/Garden.scene"
+      },
+      {
+        "page": "TITLE",
+        "kind": "LABEL",
+        "text": "Signal received at base",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -132,
+        "width": 900,
+        "height": 70,
+        "binding": ""
+      },
+      {
+        "page": "TITLE",
+        "kind": "CALLOUT",
+        "text": "Mission result",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -54,
+        "width": 780,
+        "height": 42,
+        "binding": "result"
+      },
+      {
+        "page": "TITLE",
+        "kind": "BUTTON",
+        "text": "Explore the practice garden",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 30,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "LOAD_SCENE",
+        "target": "scenes/Garden.scene"
+      },
+      {
+        "page": "TITLE",
+        "kind": "BUTTON",
+        "text": "Replay this scene",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 87,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "RESTART",
+        "target": ""
+      },
+      {
+        "page": "TITLE",
+        "kind": "BUTTON",
+        "text": "Fly the whole route again",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 144,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "LOAD_SCENE",
+        "target": "scenes/Main.scene"
+      }
+    ]
+  }
+}

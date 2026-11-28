@@ -1,0 +1,345 @@
+{
+  "format": "zeronura-node-package",
+  "version": 1,
+  "blender": "Ryu3D Shader Tool",
+  "source": "Verdigris.nodes.json",
+  "fps": 24.0,
+  "roots": [],
+  "objects": {},
+  "collections": {},
+  "materials": {
+    "Oxidized copper": {
+      "name": "Oxidized copper",
+      "diffuse_color": [0.8, 0.8, 0.8, 1.0],
+      "metallic": 0.0,
+      "roughness": 0.5,
+      "backface_culling": false,
+      "render_method": "DITHERED",
+      "blend_method": "OPAQUE",
+      "alpha_threshold": 0.5,
+      "shadow": true,
+      "tree": "Material: Oxidized copper"
+    }
+  },
+  "trees": {
+    "Material: Oxidized copper": {
+      "name": "Shader Nodetree",
+      "type": "SHADER",
+      "interface": [],
+      "nodes": [
+        {
+          "name": "Principled BSDF",
+          "type": "ShaderNodeBsdfPrincipled",
+          "props": {
+            "distribution": "MULTI_GGX",
+            "subsurface_method": "RANDOM_WALK"
+          },
+          "inputs": [
+            {
+              "id": "Base Color",
+              "name": "Base Color",
+              "type": "RGBA",
+              "enabled": true,
+              "value": [0.1, 0.49, 0.45, 1.0]
+            },
+            {
+              "id": "Metallic",
+              "name": "Metallic",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.45
+            },
+            {
+              "id": "Roughness",
+              "name": "Roughness",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.3
+            },
+            {
+              "id": "IOR",
+              "name": "IOR",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 1.5
+            },
+            {
+              "id": "Alpha",
+              "name": "Alpha",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 1.0
+            },
+            {
+              "id": "Thin Wall",
+              "name": "Thin Wall",
+              "type": "BOOLEAN",
+              "enabled": true,
+              "value": false
+            },
+            {
+              "id": "Normal",
+              "name": "Normal",
+              "type": "VECTOR",
+              "enabled": true,
+              "value": [0.0, 0.0, 0.0],
+              "hide_value": true
+            },
+            {
+              "id": "Weight",
+              "name": "Weight",
+              "type": "VALUE",
+              "enabled": false,
+              "value": 0.0
+            },
+            {
+              "id": "Diffuse Roughness",
+              "name": "Diffuse Roughness",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.0
+            },
+            {
+              "id": "Subsurface Weight",
+              "name": "Subsurface Weight",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.0
+            },
+            {
+              "id": "Subsurface Radius",
+              "name": "Subsurface Radius",
+              "type": "VECTOR",
+              "enabled": true,
+              "value": [1.0, 0.20000000298023224, 0.10000000149011612]
+            },
+            {
+              "id": "Subsurface Scale",
+              "name": "Subsurface Scale",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.004999999888241291
+            },
+            {
+              "id": "Subsurface IOR",
+              "name": "Subsurface IOR",
+              "type": "VALUE",
+              "enabled": false,
+              "value": 1.399999976158142
+            },
+            {
+              "id": "Subsurface Anisotropy",
+              "name": "Subsurface Anisotropy",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.0
+            },
+            {
+              "id": "Specular IOR Level",
+              "name": "Specular IOR Level",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.5
+            },
+            {
+              "id": "Specular Tint",
+              "name": "Specular Tint",
+              "type": "RGBA",
+              "enabled": true,
+              "value": [1.0, 1.0, 1.0, 1.0]
+            },
+            {
+              "id": "Anisotropic",
+              "name": "Anisotropic",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.0
+            },
+            {
+              "id": "Anisotropic Rotation",
+              "name": "Anisotropic Rotation",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.0
+            },
+            {
+              "id": "Tangent",
+              "name": "Tangent",
+              "type": "VECTOR",
+              "enabled": true,
+              "value": [0.0, 0.0, 0.0],
+              "hide_value": true
+            },
+            {
+              "id": "Transmission Weight",
+              "name": "Transmission Weight",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.0
+            },
+            {
+              "id": "Transmission Dispersion Scale",
+              "name": "Transmission Dispersion Scale",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.0
+            },
+            {
+              "id": "Transmission Dispersion Abbe Number",
+              "name": "Transmission Dispersion Abbe Number",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 20.0
+            },
+            {
+              "id": "Coat Weight",
+              "name": "Coat Weight",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.0
+            },
+            {
+              "id": "Coat Roughness",
+              "name": "Coat Roughness",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.029999999329447746
+            },
+            {
+              "id": "Coat IOR",
+              "name": "Coat IOR",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 1.5
+            },
+            {
+              "id": "Coat Tint",
+              "name": "Coat Tint",
+              "type": "RGBA",
+              "enabled": true,
+              "value": [1.0, 1.0, 1.0, 1.0]
+            },
+            {
+              "id": "Coat Normal",
+              "name": "Coat Normal",
+              "type": "VECTOR",
+              "enabled": true,
+              "value": [0.0, 0.0, 0.0],
+              "hide_value": true
+            },
+            {
+              "id": "Sheen Weight",
+              "name": "Sheen Weight",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.0
+            },
+            {
+              "id": "Sheen Roughness",
+              "name": "Sheen Roughness",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.5
+            },
+            {
+              "id": "Sheen Tint",
+              "name": "Sheen Tint",
+              "type": "RGBA",
+              "enabled": true,
+              "value": [1.0, 1.0, 1.0, 1.0]
+            },
+            {
+              "id": "Emission Color",
+              "name": "Emission Color",
+              "type": "RGBA",
+              "enabled": true,
+              "value": [1.0, 1.0, 1.0, 1.0]
+            },
+            {
+              "id": "Emission Strength",
+              "name": "Emission Strength",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.0
+            },
+            {
+              "id": "Thin Film Thickness",
+              "name": "Thin Film Thickness",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.0
+            },
+            {
+              "id": "Thin Film IOR",
+              "name": "Thin Film IOR",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 1.3300000429153442
+            }
+          ],
+          "outputs": [
+            {
+              "id": "BSDF",
+              "name": "BSDF",
+              "type": "SHADER",
+              "enabled": true,
+              "linked": true
+            }
+          ],
+          "location": [0.0, 0.0]
+        },
+        {
+          "name": "Material Output",
+          "type": "ShaderNodeOutputMaterial",
+          "props": {
+            "is_active_output": true,
+            "target": "ALL"
+          },
+          "inputs": [
+            {
+              "id": "Surface",
+              "name": "Surface",
+              "type": "SHADER",
+              "enabled": true,
+              "linked": true
+            },
+            {
+              "id": "Volume",
+              "name": "Volume",
+              "type": "SHADER",
+              "enabled": true
+            },
+            {
+              "id": "Displacement",
+              "name": "Displacement",
+              "type": "VECTOR",
+              "enabled": true,
+              "value": [0.0, 0.0, 0.0],
+              "hide_value": true
+            },
+            {
+              "id": "Thickness",
+              "name": "Thickness",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.0,
+              "hide_value": true
+            }
+          ],
+          "outputs": [],
+          "location": [340.0, 0.0]
+        }
+      ],
+      "links": [
+        {
+          "from_node": "Principled BSDF",
+          "from_socket": "BSDF",
+          "to_node": "Material Output",
+          "to_socket": "Surface"
+        }
+      ]
+    }
+  },
+  "images": {},
+  "meshes": {}
+}

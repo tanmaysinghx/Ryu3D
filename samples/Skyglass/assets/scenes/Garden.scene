@@ -1,0 +1,782 @@
+{
+  "format": 1,
+  "settings": {
+    "mode": "WORLD_3D",
+    "lighting": "DAY",
+    "shadows": true,
+    "groundCollision": true,
+    "groundHeight": 0,
+    "background": "#101C27FF"
+  },
+  "entities": [
+    {
+      "id": "pilot",
+      "name": "Pilot",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        1,
+        8
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.CharacterController3D",
+          "enabled": true,
+          "fields": {
+            "moveSpeed": 4.4,
+            "sprintMultiplier": 1.8
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.ThirdPersonController",
+          "enabled": true,
+          "fields": {
+            "distance": 8.5,
+            "pivotHeight": 1.58,
+            "captureOnClick": true
+          }
+        }
+      ],
+      "prefab": {
+        "asset": "prefabs/Courier.prefab",
+        "node": "pilot",
+        "root": true,
+        "base": {
+          "active": true,
+          "tags": [],
+          "org.zeronura.nulzs.graphics3d.CharacterController3D/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.CharacterController3D/moveSpeed": 4.4,
+          "org.zeronura.nulzs.graphics3d.CharacterController3D/sprintMultiplier": 1.8,
+          "org.zeronura.nulzs.graphics3d.ThirdPersonController/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.ThirdPersonController/distance": 8.5,
+          "org.zeronura.nulzs.graphics3d.ThirdPersonController/pivotHeight": 1.58,
+          "org.zeronura.nulzs.graphics3d.ThirdPersonController/captureOnClick": true
+        }
+      }
+    },
+    {
+      "id": "suit",
+      "name": "Courier suit",
+      "parent": "pilot",
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Model3D",
+          "enabled": true,
+          "fields": {
+            "path": "models/Courier.glb",
+            "controller": "animations/Courier.animator.json"
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+          "enabled": true,
+          "fields": {
+            "shape": "PUFF",
+            "blend": "ALPHA",
+            "tint": "#B6D6DAFF",
+            "count": 5,
+            "lifetime": 0.35,
+            "speed": 0.65,
+            "size": 0.055
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.audio.AudioSource",
+          "enabled": true,
+          "fields": {
+            "clip": "audio/Bootstep.ogg",
+            "group": "SFX",
+            "volume": 0.46,
+            "playOnStart": false
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.animation.AnimationEvent",
+          "enabled": true,
+          "fields": {
+            "clip": 1,
+            "frame": 6,
+            "triggered": [
+              {
+                "entity": "suit",
+                "component": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+                "method": "emit"
+              },
+              {
+                "entity": "suit",
+                "component": "org.zeronura.nulzs.audio.AudioSource",
+                "method": "play"
+              }
+            ]
+          }
+        },
+        {
+          "type": "org.zeronura.nulzs.animation.AnimationEvent",
+          "enabled": true,
+          "fields": {
+            "clip": 2,
+            "frame": 4,
+            "triggered": [
+              {
+                "entity": "suit",
+                "component": "org.zeronura.nulzs.graphics3d.ParticleEmitter3D",
+                "method": "emit"
+              },
+              {
+                "entity": "suit",
+                "component": "org.zeronura.nulzs.audio.AudioSource",
+                "method": "play"
+              }
+            ]
+          }
+        }
+      ],
+      "prefab": {
+        "asset": "prefabs/Courier.prefab",
+        "node": "suit",
+        "root": false,
+        "base": {
+          "active": true,
+          "tags": [],
+          "name": "Courier suit",
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "org.zeronura.nulzs.graphics3d.Model3D/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.Model3D/path": "models/Courier.glb",
+          "org.zeronura.nulzs.graphics3d.Model3D/controller": "animations/Courier.animator.json",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/@enabled": true,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/shape": "PUFF",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/blend": "ALPHA",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/tint": "#B6D6DAFF",
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/count": 5,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/lifetime": 0.35,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/speed": 0.65,
+          "org.zeronura.nulzs.graphics3d.ParticleEmitter3D/size": 0.055,
+          "org.zeronura.nulzs.audio.AudioSource/@enabled": true,
+          "org.zeronura.nulzs.audio.AudioSource/clip": "audio/Bootstep.ogg",
+          "org.zeronura.nulzs.audio.AudioSource/group": "SFX",
+          "org.zeronura.nulzs.audio.AudioSource/volume": 0.46,
+          "org.zeronura.nulzs.audio.AudioSource/playOnStart": false
+        }
+      }
+    },
+    {
+      "id": "terrace",
+      "name": "Terrace",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Terrain3D",
+          "enabled": true,
+          "fields": {
+            "size": 40,
+            "detail": "COARSE"
+          },
+          "data": {
+            "cells": 32,
+            "heights": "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",
+            "paint": "eJxjYBgFo2AUjAIyAQAEQQAB",
+            "layers": [
+              {
+                "name": "Sage",
+                "color": "#799788FF",
+                "texture": "",
+                "tileSize": 4
+              },
+              {
+                "name": "Sand",
+                "color": "#D0BA98FF",
+                "texture": "",
+                "tileSize": 4
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "path",
+      "name": "Survey trail",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0.01,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.PathSpline",
+          "enabled": true,
+          "fields": {
+            "width": 1.5,
+            "solid": false,
+            "color": "#D2B787FF"
+          },
+          "data": [
+            [
+              -6,
+              4,
+              false
+            ],
+            [
+              -4,
+              1,
+              false
+            ],
+            [
+              1,
+              -2,
+              false
+            ],
+            [
+              5,
+              -5,
+              false
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tree",
+      "name": "Wind tree",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        -5,
+        0,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.SplineTree",
+          "enabled": true,
+          "fields": {
+            "seed": 133,
+            "branches": 7,
+            "splits": 1,
+            "subBranches": 1,
+            "barkTexture": "",
+            "leafTexture": "",
+            "leaves": 8,
+            "solid": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "spindle",
+      "name": "Calibration spindle",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        5,
+        1,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.GeometryNodes3D",
+          "enabled": true,
+          "fields": {
+            "nodes": "geometry/Spindle.nodes.json"
+          }
+        }
+      ]
+    },
+    {
+      "id": "plinth",
+      "name": "Copper plinth",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        5,
+        0.35,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CYLINDER",
+            "size": [
+              3,
+              0.7,
+              3
+            ],
+            "color": "#488F80FF",
+            "material": "materials/Verdigris.nodes.json"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rig",
+      "name": "Signal marshal",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0.35,
+        -7
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Model3D",
+          "enabled": true,
+          "fields": {
+            "path": "models/Courier.glb"
+          },
+          "data": {
+            "rigAnimation": [
+              {
+                "joint": "Helmet",
+                "keys": [
+                  [
+                    0,
+                    [
+                      0,
+                      -16,
+                      0
+                    ]
+                  ],
+                  [
+                    30,
+                    [
+                      0,
+                      16,
+                      0
+                    ]
+                  ],
+                  [
+                    60,
+                    [
+                      0,
+                      -16,
+                      0
+                    ]
+                  ]
+                ]
+              },
+              {
+                "joint": "Hand.R",
+                "middle": "Elbow.R",
+                "root": "Shoulder.R",
+                "keys": [
+                  [
+                    0,
+                    [
+                      0.44,
+                      1.15,
+                      0.18
+                    ],
+                    [
+                      1,
+                      0,
+                      0
+                    ]
+                  ],
+                  [
+                    30,
+                    [
+                      0.55,
+                      1.59,
+                      0.12
+                    ],
+                    [
+                      1,
+                      0,
+                      0
+                    ]
+                  ],
+                  [
+                    60,
+                    [
+                      0.44,
+                      1.15,
+                      0.18
+                    ],
+                    [
+                      1,
+                      0,
+                      0
+                    ]
+                  ]
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "base",
+      "name": "Rig display",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0.15,
+        -7
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.zeronura.nulzs.graphics3d.Shape3D",
+          "enabled": true,
+          "fields": {
+            "shape": "CYLINDER",
+            "size": [
+              2,
+              0.3,
+              2
+            ],
+            "color": "#D5B990FF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "guide",
+      "name": "Garden tour",
+      "parent": null,
+      "active": true,
+      "tags": [],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "org.ryu3d.samples.skyglass.scripts.GardenTour",
+          "enabled": true,
+          "fields": {
+            "pilot": "pilot",
+            "windTree": "tree",
+            "spindle": "spindle",
+            "marshal": "rig"
+          }
+        }
+      ]
+    }
+  ],
+  "canvas": {
+    "start": "HUD",
+    "widgets": [
+      {
+        "page": "HUD",
+        "kind": "HEALTH_BAR",
+        "text": "GARDEN    /    WORKBENCHES VISITED",
+        "anchor": "TOP_LEFT",
+        "x": 18,
+        "y": 16,
+        "width": 385,
+        "height": 51,
+        "binding": "visits"
+      },
+      {
+        "page": "HUD",
+        "kind": "BUTTON",
+        "text": "Field notes",
+        "anchor": "TOP_RIGHT",
+        "x": -18,
+        "y": 16,
+        "width": 140,
+        "height": 37,
+        "binding": "",
+        "action": "PAUSE"
+      },
+      {
+        "page": "HUD",
+        "kind": "CALLOUT",
+        "text": "Walk to the tree, copper spindle and waving marshal.",
+        "anchor": "BOTTOM_LEFT",
+        "x": 18,
+        "y": -94,
+        "width": 905,
+        "height": 34,
+        "binding": "order"
+      },
+      {
+        "page": "HUD",
+        "kind": "CALLOUT",
+        "text": "In Studio, stop Play before you make a practice edit.",
+        "anchor": "BOTTOM_LEFT",
+        "x": 18,
+        "y": -50,
+        "width": 905,
+        "height": 34,
+        "binding": "practice"
+      },
+      {
+        "page": "PAUSE",
+        "kind": "LABEL",
+        "text": "Garden  /  Field notes",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -155,
+        "width": 780,
+        "height": 64,
+        "binding": ""
+      },
+      {
+        "page": "PAUSE",
+        "kind": "CALLOUT",
+        "text": "Practice in Studio",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -83,
+        "width": 820,
+        "height": 40,
+        "binding": "notes"
+      },
+      {
+        "page": "PAUSE",
+        "kind": "BUTTON",
+        "text": "Resume fieldwork",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 0,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "RESUME",
+        "target": ""
+      },
+      {
+        "page": "PAUSE",
+        "kind": "BUTTON",
+        "text": "Restart this scene",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 58,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "RESTART",
+        "target": ""
+      },
+      {
+        "page": "TITLE",
+        "kind": "LABEL",
+        "text": "Field training complete",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -132,
+        "width": 900,
+        "height": 70,
+        "binding": ""
+      },
+      {
+        "page": "TITLE",
+        "kind": "CALLOUT",
+        "text": "Mission result",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -54,
+        "width": 780,
+        "height": 42,
+        "binding": "result"
+      },
+      {
+        "page": "TITLE",
+        "kind": "BUTTON",
+        "text": "Fly the relay again",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 30,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "LOAD_SCENE",
+        "target": "scenes/Main.scene"
+      },
+      {
+        "page": "TITLE",
+        "kind": "BUTTON",
+        "text": "Replay this scene",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 87,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "RESTART",
+        "target": ""
+      },
+      {
+        "page": "PAUSE",
+        "kind": "BUTTON",
+        "text": "Return to the deck",
+        "anchor": "CENTER",
+        "x": 0,
+        "y": 116,
+        "width": 300,
+        "height": 46,
+        "binding": "",
+        "action": "LOAD_SCENE",
+        "target": "scenes/Main.scene"
+      }
+    ]
+  },
+  "editor": {
+    "camera": {
+      "pivot": [
+        0,
+        1,
+        0
+      ],
+      "distance": 22,
+      "yaw": -2.007128639793479,
+      "pitch": -0.3665191429188092
+    }
+  }
+}

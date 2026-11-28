@@ -55,7 +55,10 @@ public final class AudioSystem {
     private Thread pumpThread;
     private volatile boolean running;
 
-    private float sfxGain = 1f;
+    private AudioMixer projectMix = AudioMixer.UNITY;
+    private AudioMixer playerMix = AudioMixer.UNITY;
+    private final AudioMixer.Group[] groups = new AudioMixer.Group[ONE_SHOT_VOICES];
+    private final float[] gains = new float[ONE_SHOT_VOICES];
 
     /** Brings audio up. Never throws; check the return only to log it. */
     public boolean open() {
@@ -144,14 +147,13 @@ public final class AudioSystem {
         if (!device.isAvailable() || clip == null) {
             return;
         }
-        int source = takeVoice();
+        int source = startVoice(AudioMixer.Group.SFX, gain);
         alSourcei(source, AL_BUFFER, clip.buffer());
         alSourcei(source, AL_SOURCE_RELATIVE, AL_FALSE);
         alSource3f(source, AL_POSITION, position.x, position.y, position.z);
         alSourcef(source, AL_REFERENCE_DISTANCE, referenceDistance);
         alSourcef(source, AL_MAX_DISTANCE, maxDistance);
         alSourcef(source, AL_ROLLOFF_FACTOR, 1f);
-        alSourcef(source, AL_GAIN, gain * sfxGain);
         alSourcef(source, AL_PITCH, pitch);
         alSourcePlay(source);
     }
@@ -162,15 +164,18 @@ public final class AudioSystem {
      * <p>Relative to the listener at the origin, which is how a stereo clip keeps its image.
      */
     public void playUi(AudioClip clip, float gain, float pitch) {
+        playRelative(clip, gain, pitch, AudioMixer.Group.UI);
+    }
+
+    public void playRelative(AudioClip clip, float gain, float pitch, AudioMixer.Group group) {
         if (!device.isAvailable() || clip == null) {
             return;
         }
-        int source = takeVoice();
+        int source = startVoice(group, gain);
         alSourcei(source, AL_BUFFER, clip.buffer());
         alSourcei(source, AL_SOURCE_RELATIVE, AL_TRUE);
         alSource3f(source, AL_POSITION, 0f, 0f, 0f);
         alSourcef(source, AL_ROLLOFF_FACTOR, 0f);
-        alSourcef(source, AL_GAIN, gain * sfxGain);
         alSourcef(source, AL_PITCH, pitch);
         alSourcePlay(source);
     }
@@ -184,31 +189,54 @@ public final class AudioSystem {
      */
     private int takeVoice() {
         for (int i = 0; i < voices.length; i++) {
-            int candidate = voices[(nextVoice + i) % voices.length];
-            if (alGetSourcei(candidate, AL_SOURCE_STATE) != AL_PLAYING) {
-                nextVoice = (nextVoice + i + 1) % voices.length;
-                return candidate;
+            int index = (nextVoice + i) % voices.length;
+            if (alGetSourcei(voices[index], AL_SOURCE_STATE) != AL_PLAYING) {
+                nextVoice = (index + 1) % voices.length;
+                return index;
             }
         }
-        int stolen = voices[nextVoice];
+        int stolen = nextVoice;
         nextVoice = (nextVoice + 1) % voices.length;
-        alSourceStop(stolen);
+        alSourceStop(voices[stolen]);
         return stolen;
     }
 
-    /**
-     * The four volume sliders.
-     *
-     * <p>Master goes to the listener, so it covers everything including sounds already in flight. The other
-     * three are per bus. The effects bus is applied when a sound <i>starts</i>, so moving that slider does
-     * not change a hit already ringing — which at half a second long is not something anyone can notice.
-     */
+    private int startVoice(AudioMixer.Group group, float gain) {
+        int index = takeVoice();
+        groups[index] = group;
+        gains[index] = gain;
+        applyVoiceGain(index);
+        return voices[index];
+    }
+
+    private void applyVoiceGain(int index) {
+        var group = groups[index];
+        alSourcef(voices[index], AL_GAIN, gains[index] * playerMix.gain(group) * projectMix.gain(group));
+    }
+
+    public AudioMixer projectMix() { return projectMix; }
+
+    public void setProjectMix(AudioMixer mix) {
+        projectMix = mix;
+        applyMix();
+    }
+
+    /** Legacy settings assigned UI sounds to the effects slider. */
     public void setVolumes(float master, float musicGain, float ambienceGain, float effectsGain) {
+        setVolumes(master, musicGain, ambienceGain, effectsGain, effectsGain);
+    }
+
+    public void setVolumes(float master, float musicGain, float ambienceGain, float effectsGain, float uiGain) {
         device.setMasterGain(master);
-        sfxGain = Math.max(0f, effectsGain);
-        if (music != null) {
-            music.setBusGain(musicGain);
-            ambience.setBusGain(ambienceGain);
+        playerMix = new AudioMixer(musicGain, effectsGain, uiGain);
+        if (ambience != null) ambience.setBusGain(ambienceGain);
+        applyMix();
+    }
+
+    private void applyMix() {
+        if (music != null) music.setBusGain(projectMix.music() * playerMix.music());
+        for (int i = 0; i < voices.length; i++) {
+            if (groups[i] != null) applyVoiceGain(i);
         }
     }
 

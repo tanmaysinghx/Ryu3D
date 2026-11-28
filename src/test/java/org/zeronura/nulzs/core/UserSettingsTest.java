@@ -38,6 +38,7 @@ class UserSettingsTest {
         settings.setMusicVolume(0.25f);
         settings.setAmbienceVolume(0f);
         settings.setEffectsVolume(0.75f);
+        settings.setUiVolume(0.35f);
         settings.setMouseSensitivity(2f);
         settings.setInvertY(true);
         settings.save();
@@ -52,8 +53,16 @@ class UserSettingsTest {
         assertEquals(0.25f, loaded.musicVolume());
         assertEquals(0f, loaded.ambienceVolume());
         assertEquals(0.75f, loaded.effectsVolume());
+        assertEquals(0.35f, loaded.uiVolume());
         assertEquals(2f, loaded.mouseSensitivity());
         assertTrue(loaded.invertY());
+    }
+
+    @Test
+    void olderSettingsKeepThePlayersInterfaceLoudness(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("settings.properties");
+        Files.writeString(file, "effectsVolume=0.25\n");
+        assertEquals(.25f, UserSettings.load(file, CONFIG).uiVolume());
     }
 
     @Test

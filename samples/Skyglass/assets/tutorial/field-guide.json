@@ -1,0 +1,88 @@
+{
+  "lessons": [
+    {
+      "title": "Player and input",
+      "scene": "scenes/Main.scene",
+      "entity": "pilot",
+      "action": "Set Pilot’s Move Speed to 6. Press Play and run to the west relay.",
+      "check": "The courier walks faster. Shift still switches to a sprint."
+    },
+    {
+      "title": "Animation and signals",
+      "scene": "scenes/Main.scene",
+      "entity": "suit",
+      "action": "Select a Walk frame event. Change its frame from 6 to 10.",
+      "check": "Walk slowly. Dust and boot audio now land later in each stride."
+    },
+    {
+      "title": "Prefabs and asset references",
+      "scene": "scenes/Main.scene",
+      "entity": "west",
+      "action": "Change the West relay burst tint. Apply it to the Relay prefab.",
+      "check": "Preview Burst on East relay. It inherits the new color."
+    },
+    {
+      "title": "Navigation and obstacles",
+      "scene": "scenes/Main.scene",
+      "entity": "right",
+      "action": "Move East turn toward the crate. Use Tools → Bake Navigation.",
+      "check": "Turn on Navigation Overlay and watch the drone follow the new route."
+    },
+    {
+      "title": "Particle preview and the mix",
+      "scene": "scenes/Main.scene",
+      "entity": "dish",
+      "action": "Preview Burst. Open Tools → Audio Mixer and audition RelayChime on UI.",
+      "check": "Lower UI, save, and charge a pad. Footsteps keep their SFX level."
+    },
+    {
+      "title": "Game UI and scene flow",
+      "scene": "scenes/Main.scene",
+      "entity": "mission",
+      "action": "Open Tools → Game UI Canvas. Move the network bar on the HUD.",
+      "check": "Play the deck. The bar fills at each relay and Pause freezes the timer."
+    },
+    {
+      "title": "2D physics and input",
+      "scene": "scenes/Uplink.scene",
+      "entity": "desk",
+      "action": "Raise Tolerance to 32. Rebind Transmit under Tools → Input Actions.",
+      "check": "The receivers widen. Use your new key to lock all three bands."
+    },
+    {
+      "title": "Pixel art and tiles",
+      "scene": "scenes/Uplink.scene",
+      "entity": "pcb",
+      "action": "Open CircuitTiles.png in Sprite Editor and recolor one copper trace.",
+      "check": "Paint that tile with Tile Map Tool. The new trace appears on the desk."
+    },
+    {
+      "title": "Terrain, trees and paths",
+      "scene": "scenes/Garden.scene",
+      "entity": "terrace",
+      "action": "Raise a hill on Terrace. Bend the Survey trail and change Wind tree’s seed.",
+      "check": "Walk the hill, follow your new path and inspect the changed branches."
+    },
+    {
+      "title": "Geometry and shader nodes",
+      "scene": "scenes/Garden.scene",
+      "entity": "spindle",
+      "action": "Raise the spindle Height input. Open Verdigris.nodes.json and recolor its BSDF.",
+      "check": "The spindle grows taller and the plinth takes the new color."
+    },
+    {
+      "title": "Forward and inverse kinematics",
+      "scene": "scenes/Garden.scene",
+      "entity": "rig",
+      "action": "Open 3D Animator. At frame 30 move Hand.R’s IK target or rotate Helmet.",
+      "check": "Scrub the rig. The elbow bends toward the pole and the helmet turns."
+    },
+    {
+      "title": "Scripts and diagnostics",
+      "scene": "scenes/Main.scene",
+      "entity": "mission",
+      "action": "Open RelayMission.java. Set a new charge time on Deck mission and play.",
+      "check": "Open Performance for frame times. Stop Play to return to your saved setup."
+    }
+  ]
+}

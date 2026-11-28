@@ -182,6 +182,34 @@
             </resource>
         </resources>
         <plugins>
+            <!-- Bundle the editable tutorial and its bytecode so first play works offline in an installer. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.1.0</version>
+                <executions>
+                    <execution>
+                        <id>bundle-skyglass</id>
+                        <phase>compile</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <target>
+                                <delete dir="${project.build.directory}/skyglass-classes" quiet="true"/>
+                                <mkdir dir="${project.build.directory}/skyglass-classes"/>
+                                <javac srcdir="samples/Skyglass/src/main/java" destdir="${project.build.directory}/skyglass-classes"
+                                       release="25" encoding="UTF-8" debug="true" includeantruntime="false">
+                                    <classpath refid="maven.compile.classpath"/>
+                                </javac>
+                                <mkdir dir="${project.build.outputDirectory}/samples"/>
+                                <zip destfile="${project.build.outputDirectory}/samples/Skyglass.zip">
+                                    <fileset dir="samples/Skyglass" includes="src/**/*.java,assets/**,FIELD_GUIDE.md" excludes="**/.DS_Store"/>
+                                    <zipfileset dir="${project.build.directory}/skyglass-classes" prefix="target/classes"/>
+                                </zip>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>

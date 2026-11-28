@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "states": [
+    {
+      "name": "Idle",
+      "clip": "Idle",
+      "clipIndex": 0
+    },
+    {
+      "name": "Walk",
+      "clip": "Walk",
+      "clipIndex": 1
+    },
+    {
+      "name": "Run",
+      "clip": "Run",
+      "clipIndex": 2
+    },
+    {
+      "name": "Jump",
+      "clip": "Jump",
+      "clipIndex": 3
+    }
+  ],
+  "transitions": [
+    {
+      "from": 0,
+      "to": 3,
+      "when": "AIRBORNE",
+      "threshold": 0,
+      "fade": 0.12
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "when": "AIRBORNE",
+      "threshold": 0,
+      "fade": 0.12
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "when": "AIRBORNE",
+      "threshold": 0,
+      "fade": 0.12
+    },
+    {
+      "from": 3,
+      "to": 0,
+      "when": "GROUNDED",
+      "threshold": 0,
+      "fade": 0.12
+    },
+    {
+      "from": 0,
+      "to": 2,
+      "when": "ABOVE",
+      "threshold": 6,
+      "fade": 0.12
+    },
+    {
+      "from": 0,
+      "to": 1,
+      "when": "ABOVE",
+      "threshold": 0.1,
+      "fade": 0.12
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "when": "ABOVE",
+      "threshold": 6,
+      "fade": 0.12
+    },
+    {
+      "from": 1,
+      "to": 0,
+      "when": "AT_MOST",
+      "threshold": 0.1,
+      "fade": 0.12
+    },
+    {
+      "from": 2,
+      "to": 0,
+      "when": "AT_MOST",
+      "threshold": 0.1,
+      "fade": 0.12
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "when": "AT_MOST",
+      "threshold": 6,
+      "fade": 0.12
+    }
+  ]
+}

@@ -4,6 +4,8 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.zeronura.nulzs.asset.Model;
 import org.zeronura.nulzs.animation.Animator;
+import org.zeronura.nulzs.animation.AnimationEvent;
+import org.zeronura.nulzs.asset.AnimationClip;
 import org.zeronura.nulzs.animation.AnimatorController;
 import org.zeronura.nulzs.data.Json;
 import org.zeronura.nulzs.animation.RigAnimation;
@@ -77,11 +79,37 @@ public class Model3D extends ModelRenderer implements WearsMaterial, StoresData 
 
     @Override
     protected void update(float dt) {
-        if (controllerPlayer == null) {
-            super.update(dt);
-            return;
+        if (animator == null && controllerPlayer != null) animator = new Animator(model);
+        if (animator == null) return;
+        boolean markers = entity().has(AnimationEvent.class) && entity().get(Model3D.class) == this;
+        int beforeState = activeAnimationState();
+        double before = controllerPlayer == null ? animator.getTime() : controllerPlayer.activeTime(animator);
+        if (controllerPlayer == null) super.update(dt);
+        else advanceController(dt);
+        if (markers) {
+            AnimationClip playing = controllerPlayer == null ? animator.getClip() : controllerPlayer.activeClip();
+            double after = controllerPlayer == null ? animator.getTime() : controllerPlayer.activeTime(animator);
+            int state = activeAnimationState();
+            boolean entered = animator != eventAnimator || playing != eventClip || state != eventState;
+            if (state != beforeState) before = 0;
+            if (after != before) {
+                int index = playing == null ? -1 : model.getAnimationClips().indexOf(playing);
+                double period = AnimationEvent.cycleSeconds(playing, rigAnimation);
+                if (playing == null || index >= 0) {
+                    AnimationEvent.dispatch(entity(), index, period, before, after, entered);
+                }
+                eventAnimator = animator;
+                eventClip = playing;
+                eventState = state;
+            }
         }
-        if (animator == null) animator = new Animator(model);
+    }
+
+    private Animator eventAnimator;
+    private AnimationClip eventClip;
+    private int eventState = -1;
+
+    private void advanceController(float dt) {
         if (!manualMotion) {
             CharacterController3D character = null;
             for (var owner = entity(); owner != null && character == null; owner = owner.parent()) {

@@ -73,7 +73,7 @@ final class GameCanvasDialog extends Dialog {
         editPlacement(ui, frame);
 
         float bottom = stage.y() + stage.height() + 7;
-        float buttonWidth = Math.min(126, (left - 10) / 3);
+        float buttonWidth = Math.min(126, (left - 15) / Kind.values().length);
         x = area.x();
         for (Kind kind : Kind.values()) {
             if (ui.button("canvasAdd" + kind, "+ " + label(kind), new Rect(x, bottom, buttonWidth, 26))) {
@@ -167,7 +167,7 @@ final class GameCanvasDialog extends Dialog {
                             scenes, i -> item.target = scenes.get(i));
                     y += 31;
                 }
-            } else if (item.kind == Kind.HEALTH_BAR) {
+            } else if (item.kind == Kind.HEALTH_BAR || item.kind == Kind.CALLOUT) {
                 ui.text("Value binding", x, y, Theme.TEXT_MUTED);
                 ui.textField(id + "binding", new Rect(x, y + 18, w, 25), item.binding, "health", v -> item.binding = v);
                 y += 49;

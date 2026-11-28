@@ -14,7 +14,7 @@ import java.util.Map;
 /** A scene's screen-space layout. Positions and sizes use a 1280 × 720 reference frame. */
 public final class GameCanvas {
     public enum Page { TITLE, HUD, PAUSE }
-    public enum Kind { LABEL, BUTTON, HEALTH_BAR }
+    public enum Kind { LABEL, BUTTON, HEALTH_BAR, CALLOUT }
     public enum Action { PLAY, PAUSE, RESUME, RESTART, LOAD_SCENE }
     public enum Anchor {
         TOP_LEFT(0, 0), TOP_RIGHT(1, 0), CENTER(.5f, .5f), BOTTOM_LEFT(0, 1), BOTTOM_RIGHT(1, 1);
@@ -153,6 +153,15 @@ public final class GameCanvas {
             gui.pushClip(r);
             switch (w.kind) {
                 case LABEL -> gui.textCentered(w.text, r, font, Color.WHITE);
+                case CALLOUT -> {
+                    gui.rounded(r, 4 * scale, Color.rgb(0x101F2B).withAlpha(.94f));
+                    gui.rect(r.x(), r.y(), 3 * scale, r.height(), Color.rgb(0x72DAC6));
+                    float pad = 14 * scale;
+                    float size = Math.min(font, 2.1f * scale);
+                    float measured = gui.textWidth(w.text, size);
+                    if (measured > 0) size *= Math.clamp((r.width() - 2 * pad) / measured, .1f, 1f);
+                    gui.text(w.text, r.x() + pad, r.centerY() - gui.textHeight(size) / 2, size, Color.WHITE);
+                }
                 case BUTTON -> {
                     boolean clickable = interactive && (shown != Page.HUD || !gui.input().usingGamepad());
                     boolean hover = clickable && gui.hovered(r);

@@ -1,0 +1,188 @@
+{
+  "format": "zeronura-node-package",
+  "version": 1,
+  "blender": "Ryu3D Geometry Nodes Tool",
+  "source": "Spindle.nodes.json",
+  "fps": 24.0,
+  "roots": [],
+  "objects": {},
+  "collections": {},
+  "materials": {},
+  "geometry": {
+    "tree": "Calibration spindle"
+  },
+  "trees": {
+    "Calibration spindle": {
+      "name": "Calibration spindle",
+      "type": "GEOMETRY",
+      "interface": [
+        {
+          "in_out": "INPUT",
+          "name": "Height",
+          "id": "Socket_1",
+          "socket": "NodeSocketFloat",
+          "type": "VALUE",
+          "default": 2.2,
+          "subtype": "NONE",
+          "default_attribute_name": "",
+          "attribute_domain": "POINT",
+          "hide_value": false,
+          "default_input": "VALUE"
+        },
+        {
+          "in_out": "OUTPUT",
+          "name": "Geometry",
+          "id": "Socket_0",
+          "socket": "NodeSocketGeometry",
+          "type": "GEOMETRY",
+          "subtype": "NONE",
+          "default_attribute_name": "",
+          "attribute_domain": "POINT",
+          "hide_value": false,
+          "default_input": "VALUE"
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Group Output",
+          "type": "NodeGroupOutput",
+          "props": {},
+          "inputs": [
+            {
+              "id": "Socket_0",
+              "name": "Geometry",
+              "type": "GEOMETRY",
+              "enabled": true,
+              "linked": true
+            }
+          ],
+          "outputs": [],
+          "location": [320.0, 0.0]
+        },
+        {
+          "name": "Group Input",
+          "type": "NodeGroupInput",
+          "props": {},
+          "inputs": [],
+          "outputs": [
+            {
+              "id": "Socket_1",
+              "name": "Height",
+              "type": "VALUE",
+              "enabled": true,
+              "linked": true,
+              "value": 2.2
+            }
+          ],
+          "location": [-420.0, 0.0]
+        },
+        {
+          "name": "Cone",
+          "type": "GeometryNodeMeshCone",
+          "props": {
+            "fill_type": "NGON"
+          },
+          "inputs": [
+            {
+              "id": "Vertices",
+              "name": "Vertices",
+              "type": "INT",
+              "enabled": true,
+              "value": 8
+            },
+            {
+              "id": "Side Segments",
+              "name": "Side Segments",
+              "type": "INT",
+              "enabled": true,
+              "value": 1
+            },
+            {
+              "id": "Fill Segments",
+              "name": "Fill Segments",
+              "type": "INT",
+              "enabled": true,
+              "value": 1
+            },
+            {
+              "id": "Radius Top",
+              "name": "Radius Top",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.48
+            },
+            {
+              "id": "Radius Bottom",
+              "name": "Radius Bottom",
+              "type": "VALUE",
+              "enabled": true,
+              "value": 0.9
+            },
+            {
+              "id": "Depth",
+              "name": "Depth",
+              "type": "VALUE",
+              "enabled": true,
+              "linked": true,
+              "value": 2.0
+            }
+          ],
+          "outputs": [
+            {
+              "id": "Mesh",
+              "name": "Mesh",
+              "type": "GEOMETRY",
+              "enabled": true,
+              "linked": true
+            },
+            {
+              "id": "Top",
+              "name": "Top",
+              "type": "BOOLEAN",
+              "enabled": true,
+              "value": false
+            },
+            {
+              "id": "Bottom",
+              "name": "Bottom",
+              "type": "BOOLEAN",
+              "enabled": true,
+              "value": false
+            },
+            {
+              "id": "Side",
+              "name": "Side",
+              "type": "BOOLEAN",
+              "enabled": true,
+              "value": false
+            },
+            {
+              "id": "UV Map",
+              "name": "UV Map",
+              "type": "VECTOR",
+              "enabled": true,
+              "value": [0.0, 0.0, 0.0]
+            }
+          ],
+          "location": [0.0, 0.0]
+        }
+      ],
+      "links": [
+        {
+          "from_node": "Cone",
+          "from_socket": "Mesh",
+          "to_node": "Group Output",
+          "to_socket": "Socket_0"
+        },
+        {
+          "from_node": "Group Input",
+          "from_socket": "Socket_1",
+          "to_node": "Cone",
+          "to_socket": "Depth"
+        }
+      ]
+    }
+  },
+  "images": {},
+  "meshes": {}
+}
