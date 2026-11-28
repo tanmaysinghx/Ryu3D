@@ -81,6 +81,7 @@ final class StudioScene extends Scene {
     ViewportPanel viewport;
     HierarchyPanel hierarchy;
     InspectorPanel inspector;
+    final SpriteUsages spriteUsages = new SpriteUsages();
     AssetBrowser assets;
     CodeEditor codeEditor;
     ConnectionsPanel connections;
@@ -372,6 +373,7 @@ final class StudioScene extends Scene {
 
     @Override
     protected void onExit() {
+        spriteUsages.close();
         ui.icons.delete();
         if (brandBadge != null) brandBadge.delete();
         stopPlaying();
@@ -455,7 +457,7 @@ final class StudioScene extends Scene {
         if (playing && doc != null) {
             stepPlay(dt);
         }
-        String title = "Nulzs Game Engine - " + project.name() + " - " + (doc == null ? "" : doc.name() + (doc.dirty() ? "*" : ""))
+        String title = "Ryu3D - " + project.name() + " - " + (doc == null ? "" : doc.name() + (doc.dirty() ? "*" : ""))
                 + (playing ? "  [Playing]" : "");
         if (!title.equals(lastTitle)) {
             engine().window().setTitle(title);
@@ -1341,7 +1343,7 @@ final class StudioScene extends Scene {
                 new Menu.Command(Icon.SCRIPT, "Writing Scripts", this::showScriptingHelp),
                 new Menu.Command(Icon.TEXT, "Engine README", () -> openCode(engineRoot.resolve("README.md"), 1)),
                 Menu.SEPARATOR,
-                new Menu.Command(Icon.INFO, "About Nulzs Game Engine", this::showAbout));
+                new Menu.Command(Icon.INFO, "About Ryu3D", this::showAbout));
         topMenus = List.of(
                 new TopMenu("File", Icon.FILE, fileMenu),
                 new TopMenu("Edit", Icon.PENCIL, editMenu),
@@ -2510,7 +2512,36 @@ final class StudioScene extends Scene {
 
     // --- Scenes -------------------------------------------------------------------------------------------------
 
+    void revealSpriteUsage(SpriteUsages.Use use, Path image) {
+        Runnable select = () -> {
+            Entity entity = doc.byId.get(use.id());
+            if (use.id().isEmpty()) {
+                // Older hand-authored scenes can omit IDs. Select only an unambiguous match.
+                var matches = doc.scene.entities().stream().filter(e -> e.name().equals(use.name())
+                        && SpriteUsages.usesImage(e, image, engine().assets())).limit(2).toList();
+                entity = matches.size() == 1 ? matches.getFirst() : null;
+            }
+            if (!SpriteUsages.usesImage(entity, image, engine().assets())) {
+                status("Could not identify this sprite. Refresh the Project panel to update usages.", true);
+                return;
+            }
+            doc.select(entity);
+            selectionChanged();
+            centerTab = SCENE_TAB;
+            setFocus(Focus.HIERARCHY);
+        };
+        if (java.util.Objects.equals(use.scene(), SpriteUsages.normalize(doc.file))) {
+            select.run();
+        } else {
+            openScene(use.scene(), select);
+        }
+    }
+
     void openScene(Path file) {
+        openScene(file, () -> {});
+    }
+
+    private void openScene(Path file, Runnable afterOpen) {
         confirmUnsavedScene(() -> {
             stopPlaying();
             try {
@@ -2520,6 +2551,7 @@ final class StudioScene extends Scene {
                 prefs.save();
                 centerTab = SCENE_TAB;
                 status("Opened " + displayPath(file), false);
+                afterOpen.run();
             } catch (IOException | RuntimeException e) {
                 status("Could not open " + file.getFileName() + ": " + e.getMessage(), true);
             }
@@ -2685,6 +2717,10 @@ final class StudioScene extends Scene {
     }
 
     private void saveSceneAs() {
+        saveSceneAs(() -> {});
+    }
+
+    private void saveSceneAs(Runnable afterSave) {
         if (doc == null) {
             return;
         }
@@ -2700,6 +2736,7 @@ final class StudioScene extends Scene {
                             prefs.save();
                             assets.refresh();
                             status("Saved " + displayPath(file), false);
+                            afterSave.run();
                         } catch (IOException e) {
                             status("Could not save the scene: " + e.getMessage(), true);
                         }
@@ -2778,10 +2815,10 @@ final class StudioScene extends Scene {
                         then.run();
                     } else if (i == 2) {
                         if (doc.file == null) {
-                            saveSceneAs();
+                            saveSceneAs(then);
                         } else {
                             saveScene();
-                            then.run();
+                            if (!doc.dirty()) then.run();
                         }
                     }
                 }));
@@ -3522,7 +3559,7 @@ final class StudioScene extends Scene {
 
     private void openHub() {
         confirmEverythingSaved(() -> {
-            var hubConfig = org.zeronura.nulzs.core.EngineConfig.defaults().withTitle("Nulzs Game Engine - Project Hub");
+            var hubConfig = org.zeronura.nulzs.core.EngineConfig.defaults().withTitle("Ryu3D - Project Hub");
             engine().switchGame(new ProjectHub(Projects.DEFAULT_ROOT, hubConfig, null), hubConfig);
         });
     }
@@ -3686,8 +3723,8 @@ final class StudioScene extends Scene {
     }
 
     private void showAbout() {
-        dialog(Dialog.text("About Nulzs Game Engine", List.of(
-                "# Nulzs Game Engine",
+        dialog(Dialog.text("About Ryu3D", List.of(
+                "# Ryu3D",
                 "A Java engine for 2D and 3D games, with its own editor.",
                 "",
                 "Project\t" + project.name(),

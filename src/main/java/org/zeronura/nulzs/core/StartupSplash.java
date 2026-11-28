@@ -85,7 +85,7 @@ final class StartupSplash {
         if (outline != null) {
             drawOutline(gui, outline, mark, seconds, opacity);
         } else {
-            gui.textCentered("Nulzs", mark, 3.2f * unit,
+            gui.textCentered("Ryu3D", mark, 3.2f * unit,
                     TITLE.withAlpha(ease(0.15f, 2.8f, seconds) * opacity), Typeface.HEADING);
         }
 

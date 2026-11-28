@@ -4,14 +4,14 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- Nulzs Game Engine, built as a library. `mvn install` puts it in the local Maven repository, where a game's
+    <!-- Ryu3D, built as a library. `mvn install` puts it in the local Maven repository, where a game's
          pom.xml finds it as org.zeronura:nulzs-game-engine (see README.md). -->
     <groupId>org.zeronura</groupId>
     <artifactId>nulzs-game-engine</artifactId>
     <version>1.0-SNAPSHOT</version>
     <packaging>jar</packaging>
 
-    <name>Nulzs Game Engine</name>
+    <name>Ryu3D</name>
     <description>A Java game engine and editor for 2D and 3D games, rendering with OpenGL 3.3 through LWJGL.</description>
 
     <properties>

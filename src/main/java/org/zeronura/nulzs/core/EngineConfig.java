@@ -44,7 +44,7 @@ public record EngineConfig(
     }
 
     public static EngineConfig defaults() {
-        return new EngineConfig("Nulzs Game Engine", DEFAULT_WIDTH, DEFAULT_HEIGHT, true, false,
+        return new EngineConfig("Ryu3D", DEFAULT_WIDTH, DEFAULT_HEIGHT, true, false,
                 DEFAULT_FIXED_UPDATE_RATE, List.of(Path.of("assets")), true);
     }
 

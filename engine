@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Nulzs Game Engine's command-line tool. Run from anywhere; it works in the folder it lives in, the engine's, where the
+# Ryu3D's command-line tool. Run from anywhere; it works in the folder it lives in, the engine's, where the
 # projects (projects/<Name>/) are found and the games run.
 set -e
 cd "$(dirname "$0")"
@@ -44,7 +44,7 @@ install_engine() {
             && [ -z "$(find src/main assets/Fonts pom.xml -newer "$INSTALLED_ENGINE" -print -quit)" ]; then
         return 0
     fi
-    echo "Installing Nulzs Game Engine $VERSION..." >&2
+    echo "Installing Ryu3D $VERSION..." >&2
     mvn -q -DskipTests install >&2
 }
 

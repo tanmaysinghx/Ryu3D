@@ -26,7 +26,7 @@ public final class Studio implements Game {
     /** The window the editor opens in for a project: its own title and settings, the project's assets to load from. */
     public static EngineConfig configFor(ProjectInfo project) {
         return EngineConfig.defaults()
-                .withTitle("Nulzs Game Engine Editor")
+                .withTitle("Ryu3D Editor")
                 .withSize(1280, 800)
                 .withFullscreen(false)
                 .withVsync(true)
