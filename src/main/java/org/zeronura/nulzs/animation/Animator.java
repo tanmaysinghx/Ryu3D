@@ -84,6 +84,15 @@ public class Animator {
      */
     private final Matrix4f[] boneModelMatrices;
 
+    private RigAnimation rig;
+    private int rigRevision = -1;
+    private final Map<RigAnimation.Channel, Quaternionf> fkChannels = new HashMap<>();
+    private final Map<RigAnimation.Channel, IkChain> ikChannels = new java.util.LinkedHashMap<>();
+    private Quaternionf[] jointRotations;
+    private final Vector3f rigValue = new Vector3f();
+    private final Vector3f rigPole = new Vector3f();
+    private final Vector3f jointScale = new Vector3f();
+
     private final List<PoseModifier> modifiers = new ArrayList<>();
 
     /**
@@ -276,10 +285,40 @@ public class Animator {
         this.timeSeconds = seconds;
     }
 
+    public void setRigAnimation(RigAnimation animation) {
+        if (rig == animation && (rig == null || rigRevision == rig.revision)) return;
+        rig = animation;
+        rigRevision = -1;
+        fkChannels.clear();
+        ikChannels.clear();
+        jointRotations = null;
+        update(0);
+    }
+
+    public RigAnimation getRigAnimation() { return rig; }
+
+    public boolean hasRigAnimation() { return rig != null && !rig.isEmpty(); }
+
+    /** Inspect any authored frame, including a new key beyond the current loop. */
+    public void previewFrame(int frame) {
+        timeSeconds = frame / (double) RigAnimation.FPS;
+        evaluate(0, frame);
+    }
+
     public void update(double deltaSeconds) {
+        if (currentClip != null || hasRigAnimation()) timeSeconds += deltaSeconds;
+        double frame = 0;
+        if (hasRigAnimation()) {
+            double length = rig.lastFrame() + 1.0;
+            frame = (timeSeconds * RigAnimation.FPS) % length;
+            if (frame < 0) frame += length;
+        }
+        evaluate(deltaSeconds, frame);
+    }
+
+    private void evaluate(double deltaSeconds, double frame) {
         timeTicks = 0.0;
         if (currentClip != null) {
-            timeSeconds += deltaSeconds;
             timeTicks = ClipSampler.loopTicks(currentClip, timeSeconds);
             if (blendClip != null && blendWeight > 0f && currentClip.cycleTicks() > 0.0) {
                 double phase = (timeTicks - currentClip.startTicks()) / currentClip.cycleTicks();
@@ -292,18 +331,16 @@ public class Animator {
             overlays.get(i).advance(deltaSeconds);
         }
 
+        if (rig != null) prepareRig(frame);
         java.util.Arrays.fill(pinned, false);
         for (int i = 0; i < nodes.size(); i++) {
             poseNode(i);
         }
-        if (!modifiers.isEmpty()) {
-            for (int i = 0; i < nodePoses.length; i++) {
-                fkPoses[i].set(nodePoses[i]);
-            }
-            for (PoseModifier modifier : modifiers) {
-                modifier.apply(this);
-            }
+        if (!modifiers.isEmpty() || !ikChannels.isEmpty()) {
+            for (int i = 0; i < nodePoses.length; i++) fkPoses[i].set(nodePoses[i]);
         }
+        for (IkChain chain : ikChannels.values()) chain.apply(this);
+        for (PoseModifier modifier : modifiers) modifier.apply(this);
         for (int i = 0; i < nodes.size(); i++) {
             SkeletonNode node = nodes.get(i);
             if (node.boneIndex >= 0) {
@@ -314,10 +351,52 @@ public class Animator {
         }
     }
 
+    private void prepareRig(double frame) {
+        if (rigRevision != rig.revision) {
+            jointRotations = rig.isEmpty() ? null : new Quaternionf[nodes.size()];
+            fkChannels.clear();
+            ikChannels.clear();
+            // Outer chains solve first, even if the artist keyed a wrist before the shoulder.
+            var ordered = new ArrayList<>(rig.channels());
+            ordered.sort(java.util.Comparator.comparingInt(c -> indexByName.getOrDefault(c.root(), -1)));
+            for (var channel : ordered) {
+                if (channel.ik()) {
+                    IkChain chain = makeChain(channel.root(), channel.middle(), channel.joint());
+                    if (chain != null) ikChannels.put(channel, chain);
+                } else {
+                    Integer index = indexByName.get(channel.joint());
+                    if (index != null) {
+                        jointRotations[index] = new Quaternionf();
+                        fkChannels.put(channel, jointRotations[index]);
+                    }
+                }
+            }
+            rigRevision = rig.revision;
+        }
+        for (var entry : fkChannels.entrySet()) {
+            rig.sample(entry.getKey(), frame, rigValue, rigPole, entry.getValue());
+        }
+        for (var entry : ikChannels.entrySet()) {
+            rig.sample(entry.getKey(), frame, rigValue, rigPole, null);
+            entry.getValue().setTarget(rigValue);
+            entry.getValue().setPoleDirection(rigPole);
+        }
+    }
+
     private void poseNode(int index) {
         int parent = parentIndex[index];
         Matrix4f parentPose = parent < 0 ? model.getGlobalInverseTransform() : nodePoses[parent];
-        nodePoses[index].set(parentPose).mul(localTransform(index));
+        Matrix4f local = localTransform(index);
+        Quaternionf rotation = jointRotations == null ? null : jointRotations[index];
+        if (rotation != null) {
+            // Insert the authored rotation before local scale, including during an IK subtree refresh.
+            local.getScale(jointScale);
+            if (jointScale.x > 0 && jointScale.y > 0 && jointScale.z > 0) {
+                local = scratchLocal.set(local).scale(1 / jointScale.x, 1 / jointScale.y, 1 / jointScale.z)
+                        .rotate(rotation).scale(jointScale);
+            }
+        }
+        nodePoses[index].set(parentPose).mul(local);
     }
 
     public Matrix4f[] getFinalBoneMatrices() {
@@ -361,6 +440,12 @@ public class Animator {
      *         constrain.
      */
     public IkChain ikChain(String rootName, String midName, String endName) {
+        IkChain chain = makeChain(rootName, midName, endName);
+        if (chain != null) modifiers.add(chain);
+        return chain;
+    }
+
+    private IkChain makeChain(String rootName, String midName, String endName) {
         Integer root = indexByName.get(rootName);
         Integer mid = indexByName.get(midName);
         Integer end = indexByName.get(endName);
@@ -376,9 +461,7 @@ public class Animator {
         if (!isDescendant(mid, root) || !isDescendant(end, mid)) {
             return null;
         }
-        IkChain chain = new IkChain(root, mid, end);
-        modifiers.add(chain);
-        return chain;
+        return new IkChain(root, mid, end);
     }
 
     /** Whether {@code node} hangs off {@code ancestor}, at any depth. Pre-order, so it is a range. */

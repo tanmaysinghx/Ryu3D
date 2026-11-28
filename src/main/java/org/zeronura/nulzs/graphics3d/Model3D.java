@@ -3,6 +3,8 @@ package org.zeronura.nulzs.graphics3d;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.zeronura.nulzs.asset.Model;
+import org.zeronura.nulzs.animation.Animator;
+import org.zeronura.nulzs.animation.RigAnimation;
 import org.zeronura.nulzs.nodes.render.NodeMaterial;
 import org.zeronura.nulzs.nodes.render.NodeMesh;
 import org.zeronura.nulzs.render.Camera;
@@ -39,6 +41,25 @@ public class Model3D extends ModelRenderer implements WearsMaterial, StoresData 
     @Tooltip("Baked: the materials and textures in the model file. Or a shader from the Shader Tool: a saved one, "
             + "or one of its own")
     public String material = "";
+
+    private final RigAnimation rigAnimation = new RigAnimation();
+    private boolean previewed;
+
+    public RigAnimation rigAnimation() { return rigAnimation; }
+
+    public void previewRigFrame(int frame) {
+        reload();
+        if (model == null || model.getBoneCount() == 0) return;
+        if (animator == null) animator = new Animator(model);
+        animator.previewFrame(frame);
+        previewed = true;
+    }
+
+    @Override
+    protected void start() {
+        if (previewed && animator != null) animator.setTime(0);
+        previewed = false;
+    }
 
     private String loadedPath = "";
     private int loadedRevision;
@@ -209,6 +230,12 @@ public class Model3D extends ModelRenderer implements WearsMaterial, StoresData 
                 animate(clip);
             }
         }
+        if (animator == null && model != null && model.getBoneCount() > 0 && !rigAnimation.isEmpty()) {
+            animator = new Animator(model);
+        }
+        if (animator != null && (!rigAnimation.isEmpty() || animator.getRigAnimation() == rigAnimation)) {
+            animator.setRigAnimation(rigAnimation.isEmpty() ? null : rigAnimation);
+        }
     }
 
     /** Whether the file failed to load. */
@@ -329,10 +356,11 @@ public class Model3D extends ModelRenderer implements WearsMaterial, StoresData 
     /** Its own shader and its parts' settings, as {@code {"shader": ..., "parts": {...}, "partShaders": {...}}}. */
     @Override
     public Object saveData() {
-        if (ownShader == null && partMaterials.isEmpty() && partShaders.isEmpty()) {
+        if (ownShader == null && partMaterials.isEmpty() && partShaders.isEmpty() && rigAnimation.isEmpty()) {
             return null;
         }
         Map<String, Object> data = new LinkedHashMap<>();
+        if (!rigAnimation.isEmpty()) data.put("rigAnimation", rigAnimation.save());
         if (ownShader != null) {
             data.put("shader", ownShader);
         }
@@ -348,6 +376,8 @@ public class Model3D extends ModelRenderer implements WearsMaterial, StoresData 
     @Override
     @SuppressWarnings("unchecked")
     public void loadData(Object data) {
+        rigAnimation.load(data instanceof Map<?, ?> values ? values.get("rigAnimation") : null);
+        if (animator != null) animator.setRigAnimation(rigAnimation.isEmpty() ? null : rigAnimation);
         ownShader = null;
         partMaterials.clear();
         partShaders.clear();

@@ -98,6 +98,13 @@ After the agent writes files, choose **Assets → Refresh**, click **Compile**, 
 
 **Audio Source.** Drag an Ogg Vorbis (`.ogg`) clip from the Project tray onto an entity, or choose **Add Component → Audio → Audio Source** and pick a clip. Use **Preview Clip** to audition it at the component's volume. **Play On Start** plays it once when the entity first runs. A 3D source plays at the entity’s world position, with the scene camera as listener. Scripts can trigger it again with `source.play()`. Select the clip file to see **Inspector → Used By** and jump to an entity. Clips renamed or moved in the Project tray retain their scene and prefab references.
 
+**Animate a 3D rig.** Drop a skinned model into the scene, select its entity, then open **Model 3D → 3D Animator → Edit Animation** in the Inspector.
+
+- For **FK Rotation**, choose a joint and rotate it in degrees. Its children follow. To animate a shoulder raise, set a key at frame 0, change **Frame** to 30, then rotate the shoulder.
+- For **IK Target**, choose an end joint such as a hand. Check that **Middle joint** is the elbow and **Root joint** is the shoulder. Drag the outlined target in the Scene view or enter a model-space position. **Bend direction** controls which way the elbow points. A zero direction uses the current bend.
+- Editing a value sets a key on the current frame. **Set Key** records the displayed pose. Use **Go to key**, **Delete Key**, **Scrub**, and **Play Preview** to refine it. Tracks share a 30 fps timeline that loops after the last keyed frame. A single key holds a pose.
+- Save the scene to keep the animation on that model instance. Studio Play and the game use the same keys, layered over the bind pose or the imported clip selected in **Clip**. Use the model's baked materials for skinned playback.
+
 **3D model references.** Place a model from the Project tray or select it in a Model3D component. Select the model file and open **Inspector > Used By** to see which entities use it, including unsaved edits in the current scene. Click a row to open its scene and select the entity. Rename the model or move its folder in the Project tray to preserve scene and prefab references. Existing path-based scenes can resolve the previous path and acquire the stable ID on save. For multi-file models, move the containing folder so external buffers and textures keep their relative paths.
 
 **Scene prefabs.** Right-click an entity in the Hierarchy and choose **Save as Prefab**.

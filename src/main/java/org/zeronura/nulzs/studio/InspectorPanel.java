@@ -56,6 +56,8 @@ final class InspectorPanel {
     private float width;
     private Rect clip;
 
+    final RigAnimatorInspector rigInspector = new RigAnimatorInspector();
+
     InspectorPanel(StudioScene studio) {
         this.studio = studio;
     }
@@ -67,6 +69,7 @@ final class InspectorPanel {
             studio.setFocus(StudioScene.Focus.INSPECTOR);
         }
         SceneDocument doc = studio.doc();
+        rigInspector.beginInspector(doc);
         float scroll = ui.beginScroll("inspector", view, contentHeight);
         clip = view;
         left = view.x() + 10f;
@@ -89,7 +92,7 @@ final class InspectorPanel {
         ui.endScroll("inspector", view, contentHeight);
     }
 
-    private boolean visible(float rowY, float rowHeight) {
+    boolean visible(float rowY, float rowHeight) {
         return rowY + rowHeight >= clip.y() && rowY <= clip.y() + clip.height();
     }
 
@@ -494,7 +497,7 @@ final class InspectorPanel {
     }
 
     /** A line of small text in a colour, wrapped to the panel. */
-    private void note(Ui ui, String text, Color color) {
+    void note(Ui ui, String text, Color color) {
         for (String line : ui.wrap(text, width, Theme.SMALL_SCALE)) {
             ui.text(line, left, y, Theme.SMALL_SCALE, color);
             y += 18f;
@@ -613,6 +616,14 @@ final class InspectorPanel {
         for (Property property : properties) {
             property(ui, doc, key + ":" + index, component, property, doc::changed);
         }
+        if (component instanceof Model3D model && model.loaded() != null && model.loaded().getBoneCount() > 0
+                && section(ui, foldKey + ":rig", "3D Animator", Icon.RIG, null, null, null)) {
+            if (studio.playing()) {
+                note(ui, "Stop playback to edit keyframes.", Theme.TEXT_MUTED);
+            } else {
+                rigInspector.draw(ui, this, model, foldKey, doc::changed);
+            }
+        }
         if (component instanceof AudioSource source) {
             previewSoundButton(ui, foldKey, source.clip, source.volume);
         }
@@ -714,12 +725,18 @@ final class InspectorPanel {
 
     // --- Properties -------------------------------------------------------------------------------------------------
 
-    private Rect valueRect(Rect row) {
+    Rect nextFieldRow() {
+        Rect row = new Rect(left, y, width, Theme.FIELD_HEIGHT);
+        y += Theme.FIELD_HEIGHT + 4;
+        return row;
+    }
+
+    Rect valueRect(Rect row) {
         float labelWidth = row.width() * LABEL_SHARE;
         return new Rect(row.x() + labelWidth, row.y(), row.width() - labelWidth, row.height());
     }
 
-    private void label(Ui ui, String text, Rect row, String tooltip) {
+    void label(Ui ui, String text, Rect row, String tooltip) {
         float labelWidth = row.width() * LABEL_SHARE - 6f;
         String caption = ui.fit(text, labelWidth, Theme.SMALL_SCALE);
         ui.textIn(caption, row, row.x() + 4f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
@@ -780,6 +797,20 @@ final class InspectorPanel {
         }
         label(ui, property.label(), row, property.tooltip());
         Rect field = valueRect(row);
+        if (owner instanceof Model3D model && property.name().equals("clip") && model.loaded() != null) {
+            List<String> choices = new ArrayList<>();
+            choices.add("Bind pose");
+            for (var clip : model.loaded().getAnimationClips()) {
+                choices.add(choices.size() + ". " + (clip.name == null || clip.name.isBlank() ? "Untitled" : clip.name));
+            }
+            String shown = model.clip < 0 ? choices.getFirst() : model.clip < choices.size() - 1
+                    ? choices.get(model.clip + 1) : "Missing clip " + model.clip;
+            ui.dropdown(id, field, shown, choices, selected -> {
+                model.clip = selected - 1;
+                changed.run();
+            });
+            return;
+        }
         Range range = property.range();
         switch (property.kind()) {
             case BOOLEAN -> {
@@ -857,7 +888,7 @@ final class InspectorPanel {
     }
 
     /** A row of two to four numbers with coloured X, Y, Z and W tags. */
-    private void vectorRow(Ui ui, String id, String label, float[] values, double speed,
+    void vectorRow(Ui ui, String id, String label, float[] values, double speed,
                            java.util.function.Consumer<float[]> set) {
         vectorRow(ui, id, label, values, speed, set, new String[]{"X", "Y", "Z", "W"},
                 new Color[]{Theme.AXIS_X, Theme.AXIS_Y, Theme.AXIS_Z, Theme.TEXT_MUTED});

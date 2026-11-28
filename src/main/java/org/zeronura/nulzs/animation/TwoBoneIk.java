@@ -85,6 +85,7 @@ public final class TwoBoneIk {
 
         Vector3f toTarget = new Vector3f(target).sub(root);
         float reach = toTarget.length();
+        float targetDistance = reach;
         if (reach < EPSILON) {
             // The target is on the joint itself, which names no direction at all. Fold along the bend the
             // animation has rather than inventing one.
@@ -96,10 +97,15 @@ public final class TwoBoneIk {
         }
         Vector3f axis = new Vector3f(toTarget).div(reach);
 
+        if (upper < EPSILON || lower < EPSILON) {
+            Vector3f newMid = new Vector3f(root).fma(upper, axis);
+            return new Joints(newMid, new Vector3f(newMid).fma(lower, axis));
+        }
+
         // Bounded at both ends, so the bones keep their lengths whatever is asked for: too far and the
         // limb straightens at it, too near and it folds as far as it folds. Everything in between passes
         // through untouched, which is what makes an in-reach target exact.
-        float distance = Math.min(Math.max(reach, Math.abs(upper - lower) / FOLD_MARGIN + EPSILON),
+        float distance = Math.min(Math.max(targetDistance, Math.abs(upper - lower) / FOLD_MARGIN + EPSILON),
                 (upper + lower) * REACH_MARGIN);
 
         Vector3f newEnd = new Vector3f(axis).mul(distance).add(root);

@@ -47,7 +47,7 @@ public class ModelRenderer extends Component {
 
     @Override
     protected void update(float dt) {
-        if (animator != null && animator.getClip() != null) {
+        if (animator != null && (animator.getClip() != null || animator.hasRigAnimation())) {
             animator.update(dt * playbackSpeed);
         }
     }

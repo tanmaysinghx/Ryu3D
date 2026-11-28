@@ -376,6 +376,10 @@ final class ViewportPanel {
                 }
             }
         }
+        boolean rigEditable = !twoD && !studio.playing() && studio.prefs.inspectorVisible
+                && !studio.handMode() && studio.drawingTool() == null;
+        toolHasPointer |= studio.inspector.rigInspector.viewport(ui, view, doc, rigEditable,
+                hover && cameraDrag == null && !boxSelect && !ui.dragging() && !gizmo.dragging() && !toolHasPointer);
         boolean gizmoHasPointer = false;
         if (showGizmos && editable && studio.transformMode() && studio.drawingTool() == null) {
             boolean free = hover && cameraDrag == null && !boxSelect && !ui.dragging() && !toolHasPointer;
