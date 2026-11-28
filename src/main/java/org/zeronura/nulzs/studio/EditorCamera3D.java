@@ -12,6 +12,37 @@ final class EditorCamera3D {
 
     private static final float MAX_PITCH = (float) Math.toRadians(89);
 
+    enum AxisView {
+        RIGHT("Right", 0, 1, 180f, 0f), LEFT("Left", 0, -1, 0f, 0f),
+        TOP("Top", 1, 1, -90f, -89f), BOTTOM("Bottom", 1, -1, -90f, 89f),
+        FRONT("Front", 2, 1, -90f, 0f), BACK("Back", 2, -1, 90f, 0f);
+
+        final String label;
+        final int component;
+        final int sign;
+        final float yawDegrees;
+        final float pitchDegrees;
+
+        AxisView(String label, int component, int sign, float yawDegrees, float pitchDegrees) {
+            this.label = label;
+            this.component = component;
+            this.sign = sign;
+            this.yawDegrees = yawDegrees;
+            this.pitchDegrees = pitchDegrees;
+        }
+
+        AxisView opposite() {
+            return switch (this) {
+                case RIGHT -> LEFT;
+                case LEFT -> RIGHT;
+                case TOP -> BOTTOM;
+                case BOTTOM -> TOP;
+                case FRONT -> BACK;
+                case BACK -> FRONT;
+            };
+        }
+    }
+
     final Vector3f pivot = new Vector3f(0f, 0.5f, 0f);
     float distance = 11f;
     float yaw = (float) Math.toRadians(-118);
@@ -109,21 +140,19 @@ final class EditorCamera3D {
         }
     }
 
-    /** Looks straight along an axis: 0 front, 1 right, 2 top, as the view menu offers. */
-    void view(int which) {
-        switch (which) {
-            case 0 -> {
-                yaw = (float) Math.toRadians(-90);
-                pitch = 0f;
-            }
-            case 1 -> {
-                yaw = (float) Math.toRadians(180);
-                pitch = 0f;
-            }
-            default -> {
-                yaw = (float) Math.toRadians(-90);
-                pitch = -MAX_PITCH;
+    /** Looks toward the orbit pivot from the chosen side, keeping the current zoom. */
+    void view(AxisView which) {
+        yaw = (float) Math.toRadians(which.yawDegrees);
+        pitch = (float) Math.toRadians(which.pitchDegrees);
+    }
+
+    AxisView alignedView() {
+        Vector3f ahead = forward(new Vector3f());
+        for (AxisView axis : AxisView.values()) {
+            if (-ahead.get(axis.component) * axis.sign > 0.9995f) {
+                return axis;
             }
         }
+        return null;
     }
 }

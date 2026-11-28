@@ -62,7 +62,7 @@ final class EntityPicker {
                 if (u.hover(row)) {
                     u.gui.rounded(row, 3f, Theme.ACCENT_DIM);
                 }
-                EntityBounds.iconOf(entity).draw(u.gui, row.x() + 6f, row.centerY() - 7f, 14f, Theme.TEXT_MUTED);
+                EntityBounds.iconOf(entity).drawInRow(u, row.x() + 6f, row, Theme.TEXT_MUTED);
                 u.textIn(u.fit(path(entity), row.width() - 34f), row, row.x() + 26f, Theme.TEXT);
                 if (u.clicked(popup + ":" + System.identityHashCode(entity), row)) {
                     set.accept(entity);

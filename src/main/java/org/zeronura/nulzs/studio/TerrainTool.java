@@ -318,7 +318,7 @@ final class TerrainTool implements SceneTool {
         float x = panel.x() + 10f;
         float y = panel.y() + 8f;
         float w = panel.width() - 20f;
-        Icon.TERRAIN.draw(ui.gui, x, y + 2f, 16f, Theme.ACCENT);
+        Icon.TERRAIN.draw(ui, x, y + 2f, 16f, Theme.ACCENT);
         ui.text(own != null ? "Terrain" : "Map", x + 22f, y + 1f, Theme.TEXT_SCALE, Theme.TEXT_BRIGHT);
         y += 26f;
         Brush[] brushes = Brush.values();

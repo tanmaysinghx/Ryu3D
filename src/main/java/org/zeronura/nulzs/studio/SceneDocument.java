@@ -5,6 +5,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.zeronura.nulzs.core.Engine;
 import org.zeronura.nulzs.data.Json;
+import org.zeronura.nulzs.graphics2d.Sprite2D;
 import org.zeronura.nulzs.scene.Component;
 import org.zeronura.nulzs.scene.Entity;
 import org.zeronura.nulzs.scene.SavesOwnFiles;
@@ -209,10 +210,36 @@ final class SceneDocument {
     void save(Path to) throws IOException {
         settle();
         saveOwnFiles();
-        SceneFile.write(to, toJson());
+        Map<Sprite2D, String> previous = stabilizeSpriteTextures();
+        try {
+            SceneFile.write(to, toJson());
+        } catch (IOException | RuntimeException e) {
+            previous.forEach((sprite, image) -> sprite.image = image);
+            throw e;
+        }
         file = to;
         current = snapshot();
         saved = current;
+    }
+
+    private Map<Sprite2D, String> stabilizeSpriteTextures() {
+        Map<Sprite2D, String> previous = new HashMap<>();
+        for (Entity entity : scene.entities()) {
+            for (Component component : entity.components()) {
+                if (component instanceof Sprite2D sprite) {
+                    try {
+                        String reference = engine.assets().trackTexture(sprite.image);
+                        if (!java.util.Objects.equals(reference, sprite.image)) {
+                            previous.put(sprite, sprite.image);
+                            sprite.image = reference;
+                        }
+                    } catch (IOException | IllegalArgumentException e) {
+                        System.err.println("[Editor] Keeping the texture path for " + entity.name() + ": " + e.getMessage());
+                    }
+                }
+            }
+        }
+        return previous;
     }
 
     /** Saves what the scene's components keep in files of their own — a map's — before the scene that names them. */

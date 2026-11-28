@@ -70,9 +70,9 @@ void main() {
     if (billboard == 1) {
         vec4 centre = m * vec4(inTangent, 1.0);
         // The corners are half the card's diagonal from its centre; the card is scaled as its tree is.
-        float half = length(inPosition - inTangent) * 0.70710678 * length(m[0].xyz);
+        float halfSize = length(inPosition - inTangent) * 0.70710678 * length(m[0].xyz);
         // V runs down the picture: v = 1 is the card's bottom edge.
-        vec2 corner = (vec2(inUv.x, 1.0 - inUv.y) * 2.0 - 1.0) * half;
+        vec2 corner = (vec2(inUv.x, 1.0 - inUv.y) * 2.0 - 1.0) * halfSize;
         float turn = (fract(sin(dot(inTangent, vec3(12.9898, 78.233, 37.719))) * 43758.5453) - 0.5) * 1.0;
         corner = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * corner;
         vec3 cameraRight = vec3(view[0][0], view[1][0], view[2][0]);

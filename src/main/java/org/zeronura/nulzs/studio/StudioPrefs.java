@@ -12,14 +12,29 @@ final class StudioPrefs {
 
     static final Path FILE = Path.of("saves", "settings", "editor-preferences.properties");
 
-    float uiScale = 1f;
+    float uiScale = Float.NaN;
     String lastProject;
-    float leftWidth = 270f;
     float rightWidth = 360f;
-    float bottomHeight = 270f;
+    float hierarchyHeight = 220f;
+    float bottomHeight = 220f;
     boolean hierarchyVisible = true;
     boolean inspectorVisible = true;
+    enum Tray {
+        PROJECT("Project", Icon.FOLDER), CONSOLE("Console", Icon.CONSOLE),
+        PROBLEMS("Problems", Icon.WARNING), PERFORMANCE("Performance", Icon.PERFORMANCE);
+
+        final String title;
+        final Icon icon;
+
+        Tray(String title, Icon icon) {
+            this.title = title;
+            this.icon = icon;
+        }
+    }
+
+    Tray tray = Tray.PROJECT;
     boolean bottomVisible = true;
+    boolean sceneBackground;
     float cameraSpeed = 8f;
     boolean compileOnSave = true;
     boolean consoleOnErrors = true;
@@ -41,14 +56,24 @@ final class StudioPrefs {
         } catch (IOException | IllegalArgumentException e) {
             return prefs;
         }
-        prefs.uiScale = number(p, "uiScale", prefs.uiScale);
+        // Older versions wrote 1.0 even if the user never chose an interface size.
+        float legacyScale = number(p, "uiScale", 1f);
+        if (p.containsKey("interfaceScale")) {
+            prefs.uiScale = number(p, "interfaceScale", Float.NaN);
+        } else if (legacyScale != 1f) {
+            prefs.uiScale = legacyScale;
+        }
         prefs.lastProject = p.getProperty("lastProject");
-        prefs.leftWidth = number(p, "leftWidth", prefs.leftWidth);
         prefs.rightWidth = number(p, "rightWidth", prefs.rightWidth);
+        prefs.hierarchyHeight = number(p, "hierarchyHeight", prefs.hierarchyHeight);
         prefs.bottomHeight = number(p, "bottomHeight", prefs.bottomHeight);
         prefs.hierarchyVisible = flag(p, "hierarchyVisible", true);
         prefs.inspectorVisible = flag(p, "inspectorVisible", true);
         prefs.bottomVisible = flag(p, "bottomVisible", true);
+        for (Tray tray : Tray.values()) {
+            if (tray.name().equals(p.getProperty("tray"))) prefs.tray = tray;
+        }
+        prefs.sceneBackground = flag(p, "sceneBackground", false);
         prefs.cameraSpeed = number(p, "cameraSpeed", prefs.cameraSpeed);
         prefs.compileOnSave = flag(p, "compileOnSave", true);
         prefs.consoleOnErrors = flag(p, "consoleOnErrors", true);
@@ -68,16 +93,18 @@ final class StudioPrefs {
     void save() {
         Properties p = new Properties();
         p.putAll(extra);
-        p.setProperty("uiScale", Float.toString(uiScale));
+        p.setProperty("interfaceScale", Float.isNaN(uiScale) ? "auto" : Float.toString(uiScale));
         if (lastProject != null) {
             p.setProperty("lastProject", lastProject);
         }
-        p.setProperty("leftWidth", Float.toString(leftWidth));
         p.setProperty("rightWidth", Float.toString(rightWidth));
+        p.setProperty("hierarchyHeight", Float.toString(hierarchyHeight));
         p.setProperty("bottomHeight", Float.toString(bottomHeight));
         p.setProperty("hierarchyVisible", Boolean.toString(hierarchyVisible));
         p.setProperty("inspectorVisible", Boolean.toString(inspectorVisible));
         p.setProperty("bottomVisible", Boolean.toString(bottomVisible));
+        p.setProperty("tray", tray.name());
+        p.setProperty("sceneBackground", Boolean.toString(sceneBackground));
         p.setProperty("cameraSpeed", Float.toString(cameraSpeed));
         p.setProperty("compileOnSave", Boolean.toString(compileOnSave));
         p.setProperty("consoleOnErrors", Boolean.toString(consoleOnErrors));

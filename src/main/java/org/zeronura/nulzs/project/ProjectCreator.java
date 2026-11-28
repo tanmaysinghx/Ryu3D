@@ -142,8 +142,7 @@ public final class ProjectCreator {
                     <name>%1$s</name>
 
                     <properties>
-                        <maven.compiler.source>26</maven.compiler.source>
-                        <maven.compiler.target>26</maven.compiler.target>
+                        <maven.compiler.release>25</maven.compiler.release>
                         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
                         <nulzs.engine.version>%3$s</nulzs.engine.version>
                     </properties>

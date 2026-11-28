@@ -523,7 +523,7 @@ final class PlaceTool implements SceneTool {
         float x = panel.x() + 10f;
         float y = panel.y() + 8f;
         float w = panel.width() - 20f;
-        Icon.TREE.draw(ui.gui, x, y + 2f, 16f, Theme.ACCENT);
+        Icon.TREE.draw(ui, x, y + 2f, 16f, Theme.ACCENT);
         ui.text("Place Presets", x + 22f, y + 1f, Theme.TEXT_SCALE, Theme.TEXT_BRIGHT);
         y += 28f;
         Mode[] modes = Mode.values();
@@ -577,9 +577,9 @@ final class PlaceTool implements SceneTool {
                 ui.gui.rounded(box, 3f, on ? Theme.ACCENT : Theme.FIELD);
                 ui.gui.roundedOutline(box, 3f, 1f, Theme.FIELD_BORDER);
                 if (on) {
-                    Icon.CHECK.draw(ui.gui, box.x() + 2f, box.y() + 2f, 12f, Color.WHITE);
+                    Icon.CHECK.draw(ui, box.x() + 2f, box.y() + 2f, 12f, Color.WHITE);
                 }
-                (preset.kind == Preset.Kind.TREE ? Icon.TREE : Icon.GEOMETRY).draw(ui.gui, row.x() + 26f, row.centerY() - 6f, 12f,
+                (preset.kind == Preset.Kind.TREE ? Icon.TREE : Icon.GEOMETRY).draw(ui, row.x() + 26f, row.centerY() - 6f, 12f,
                         Theme.TEXT_MUTED);
                 ui.textIn(ui.fit(preset.name, w - 50f, Theme.SMALL_SCALE), row, row.x() + 44f, Theme.SMALL_SCALE,
                         on ? Theme.TEXT_BRIGHT : Theme.TEXT);

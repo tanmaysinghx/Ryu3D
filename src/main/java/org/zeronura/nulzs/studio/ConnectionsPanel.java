@@ -431,7 +431,7 @@ final class ConnectionsPanel {
         ui.gui.rounded(header, 6f, headerColor.lerp(Color.WHITE, 0.06f), headerColor);
         ui.gui.rect(header.x(), header.y() + header.height() - 6f, header.width(), 6f, headerColor);
         ui.gui.roundedOutline(box, 6f, selected ? 2f : 1f, selected ? Theme.HIGHLIGHT : Theme.POPUP_BORDER);
-        EntityBounds.iconOf(entity).draw(ui.gui, header.x() + 12f, header.centerY() - 8f, 16f, Theme.TEXT_BRIGHT);
+        EntityBounds.iconOf(entity).drawInRow(ui, header.x() + 12f, header, Theme.TEXT_BRIGHT);
         ui.textIn(ui.fit(entity.name(), header.width() - 50f), header, header.x() + 34f,
                 entity.isActive() ? Theme.TEXT_BRIGHT : Theme.TEXT_DISABLED);
         // Where links to this entity come in.
@@ -461,7 +461,7 @@ final class ConnectionsPanel {
             if (ui.hover(row)) {
                 ui.gui.rounded(row, 3f, Theme.HOVER);
             }
-            (missing ? Icon.WARNING : script ? Icon.SCRIPT : Icon.GEAR).draw(ui.gui, row.x() + 4f, row.centerY() - 7f, 14f,
+            (missing ? Icon.WARNING : script ? Icon.SCRIPT : Icon.GEAR).drawInRow(ui, row.x() + 4f, row,
                     missing ? Theme.ERROR : script ? AssetKind.SCRIPT.tint() : Theme.TEXT_MUTED);
             ui.textIn(ui.fit(name, row.width() - 30f), row, row.x() + 24f, Theme.SMALL_SCALE,
                     component.isEnabled() ? Theme.TEXT : Theme.TEXT_DISABLED);
@@ -568,7 +568,7 @@ final class ConnectionsPanel {
                                 ui.textCentered(label, tag, 1.3f, Theme.SIGNAL_WIRE);
                                 if (ui.rightPressed(tag)) {
                                     Signal signal = (Signal) value;
-                                    Menu.openAtPointer(ui, "wireMenu", List.of(new Menu.Command("Disconnect " + label, () -> {
+                                    Menu.openAtPointer(ui, "wireMenu", List.of(new Menu.Command(Icon.UNLINK, "Disconnect " + label, () -> {
                                         signal.disconnect(wire);
                                         doc.changed();
                                     })));
@@ -642,7 +642,7 @@ final class ConnectionsPanel {
                 for (Component component : target.components()) {
                     for (String method : Signal.callableMethods(component.getClass())) {
                         String type = component.getClass().getName();
-                        items.add(new Menu.Command(component.getClass().getSimpleName() + "." + method + "()", () -> {
+                        items.add(new Menu.Command(Icon.SIGNAL, component.getClass().getSimpleName() + "." + method + "()", () -> {
                             signal.connect(target, type, method);
                             doc.changed();
                         }));
@@ -666,13 +666,13 @@ final class ConnectionsPanel {
             Signal signal = (Signal) property.get(socket.component());
             for (Signal.Connection wire : signal.connections()) {
                 String to = wire.target() == null ? "nothing" : wire.target().name();
-                items.add(new Menu.Command("Disconnect " + to + "." + wire.method() + "()", () -> {
+                items.add(new Menu.Command(Icon.UNLINK, "Disconnect " + to + "." + wire.method() + "()", () -> {
                     signal.disconnect(wire);
                     doc.changed();
                 }));
             }
         } else if (property.get(socket.component()) != null) {
-            items.add(new Menu.Command("Clear " + property.label(), () -> {
+            items.add(new Menu.Command(Icon.UNLINK, "Clear " + property.label(), () -> {
                 property.set(socket.component(), null);
                 doc.changed();
             }));

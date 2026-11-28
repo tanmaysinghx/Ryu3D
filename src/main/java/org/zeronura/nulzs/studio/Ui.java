@@ -101,6 +101,8 @@ final class Ui {
     /** How large fields draw their text, for a canvas that zooms: 1 as usual. */
     private float widgetScale = 1f;
 
+    final IconAtlas icons = new IconAtlas();
+
     Ui(Gui gui, Input input) {
         this.gui = gui;
         this.input = input;
@@ -341,11 +343,23 @@ final class Ui {
     // --- Buttons ----------------------------------------------------------------------------------------------
 
     boolean button(String id, String label, Rect rect) {
+        return button(id, null, label, rect, Theme.MENU_ICON);
+    }
+
+    boolean button(String id, Icon icon, String label, Rect rect, Color iconColor) {
         boolean hover = hover(rect);
         boolean held = hover && input.isMouseDown(MouseButton.LEFT);
         gui.rounded(rect, Theme.RADIUS, held ? Theme.PRESSED : hover ? Theme.HOVER : Theme.SECTION);
         gui.roundedOutline(rect, Theme.RADIUS, 1f, Theme.FIELD_BORDER);
-        textCentered(fit(label, rect.width() - 8f), rect, Theme.TEXT);
+        if (icon == null) {
+            textCentered(fit(label, rect.width() - 8f), rect, Theme.TEXT);
+        } else {
+            float slot = Theme.ICON_SIZE + 5f;
+            String fitted = fit(label, rect.width() - slot - 10f);
+            float x = rect.centerX() - (width(fitted) + slot) * 0.5f;
+            icon.drawInRow(this, x, rect, iconColor);
+            textIn(fitted, rect, x + slot, hover ? Theme.TEXT_BRIGHT : Theme.TEXT);
+        }
         return clicked(id, rect);
     }
 
@@ -353,7 +367,7 @@ final class Ui {
         boolean hover = hover(rect);
         Color fill = hover ? Theme.ACCENT.lerp(Color.WHITE, 0.12f) : Theme.ACCENT;
         gui.rounded(rect, Theme.RADIUS, fill);
-        textCentered(fit(label, rect.width() - 8f), rect, Theme.TEXT_BRIGHT);
+        textCentered(fit(label, rect.width() - 8f), rect, Theme.ACCENT_INK);
         return clicked(id, rect);
     }
 
@@ -365,12 +379,15 @@ final class Ui {
     boolean iconButton(String id, Icon icon, Rect rect, String tooltip, boolean on, Color color) {
         boolean hover = hover(rect);
         if (on) {
-            gui.rounded(rect, Theme.RADIUS, Theme.ACCENT_DIM);
+            gui.rounded(rect, Theme.RADIUS, Theme.CONTROL_ACTIVE);
+            gui.roundedOutline(rect, Theme.RADIUS, 1f, Theme.ACCENT.withAlpha(0.5f));
         } else if (hover) {
             gui.rounded(rect, Theme.RADIUS, Theme.HOVER);
         }
-        float size = Math.min(rect.width(), rect.height()) * 0.62f;
-        icon.draw(gui, rect.centerX() - size * 0.5f, rect.centerY() - size * 0.5f, size, on ? Theme.TEXT_BRIGHT : color);
+        float size = Math.min(Theme.ICON_SIZE, Math.min(rect.width(), rect.height()) - 4f);
+        if (size > 0f) {
+            icon.drawCentered(this, rect, size, on ? Theme.ACCENT : color);
+        }
         if (tooltip != null) {
             tooltip(id, rect, tooltip);
         }
@@ -381,7 +398,7 @@ final class Ui {
     boolean flatButton(String id, String label, Rect rect, boolean on) {
         boolean hover = hover(rect);
         if (on) {
-            gui.rounded(rect, Theme.RADIUS, Theme.ACCENT_DIM);
+            gui.rounded(rect, Theme.RADIUS, Theme.CONTROL_ACTIVE);
         } else if (hover) {
             gui.rounded(rect, Theme.RADIUS, Theme.HOVER);
         }
@@ -393,11 +410,10 @@ final class Ui {
         float size = Math.min(rect.height(), 16f);
         Rect box = new Rect(rect.x(), rect.centerY() - size * 0.5f, size, size);
         boolean hover = hover(rect);
-        gui.rounded(box, 3f, value ? Theme.ACCENT : hover ? Theme.HOVER : Theme.FIELD);
-        if (!value) {
-            gui.roundedOutline(box, 3f, 1f, hover ? Theme.ACCENT : Theme.FIELD_BORDER);
-        } else {
-            Icon.CHECK.draw(gui, box.x() + 1f, box.y() + 1f, size - 2f, Theme.TEXT_BRIGHT);
+        gui.rounded(box, 3f, value ? Theme.CONTROL_ACTIVE : hover ? Theme.HOVER : Theme.FIELD);
+        gui.roundedOutline(box, 3f, 1f, hover ? Theme.ACCENT : Theme.FIELD_BORDER);
+        if (value) {
+            Icon.CHECK.drawCentered(this, box, Math.min(size, Theme.SMALL_ICON_SIZE), Theme.ACCENT);
         }
         return clicked(id, rect) != value;
     }
@@ -541,7 +557,7 @@ final class Ui {
         gui.rounded(rect, Theme.RADIUS, Theme.FIELD);
         gui.roundedOutline(rect, Theme.RADIUS, 1f, editingNow ? Theme.ACCENT : hover ? Theme.TEXT_DISABLED : Theme.FIELD_BORDER);
         if (search) {
-            Icon.SEARCH.draw(gui, rect.x() + 5f, rect.centerY() - 7f, 14f, Theme.TEXT_MUTED);
+            Icon.SEARCH.drawInRow(this, rect.x() + 5f, rect, Theme.SMALL_ICON_SIZE, Theme.TEXT_MUTED);
         }
         gui.pushClip(new Rect(rect.x() + 2f, rect.y(), rect.width() - 4f, rect.height()));
         if (editingNow) {
@@ -874,7 +890,7 @@ final class Ui {
         gui.rounded(box, 4f, Theme.POPUP.withAlpha(0.92f));
         gui.roundedOutline(box, 4f, 1f, Theme.ACCENT);
         if (dragIcon != null) {
-            dragIcon.draw(gui, box.x() + 6f, box.y() + 4f, 16f, Theme.TEXT);
+            dragIcon.draw(this, box.x() + 6f, box.y() + 4f, 16f, Theme.TEXT);
         }
         gui.text(dragLabel, box.x() + 26f, box.centerY() - gui.textHeight(Theme.SMALL_SCALE) * 0.5f, Theme.SMALL_SCALE,
                 Theme.TEXT_BRIGHT);
@@ -963,7 +979,7 @@ final class Ui {
         textIn(fit(current, rect.width() - 26f * widgetScale, textScale), rect, rect.x() + 6f * widgetScale, textScale, Theme.TEXT);
         gui.popClip();
         float chevron = 12f * widgetScale;
-        Icon.CHEVRON_DOWN.draw(gui, rect.x() + rect.width() - 18f * widgetScale, rect.centerY() - chevron * 0.5f, chevron,
+        Icon.CHEVRON_DOWN.draw(this, rect.x() + rect.width() - 18f * widgetScale, rect.centerY() - chevron * 0.5f, chevron,
                 Theme.TEXT_MUTED);
         if (clicked(id, rect)) {
             if (open) {
@@ -1021,8 +1037,8 @@ final class Ui {
         gui.rect(rect, Theme.PANEL_HEADER);
         float x = rect.x() + Theme.PAD;
         if (icon != null) {
-            icon.draw(gui, x, rect.centerY() - 7f, 14f, Theme.TEXT_MUTED);
-            x += 20f;
+            icon.drawInRow(this, x, rect, Theme.MENU_ICON);
+            x += Theme.ICON_SIZE + 5f;
         }
         textIn(title, rect, x, Theme.TEXT);
         hline(rect.x(), rect.y() + rect.height() - 1f, rect.width(), Theme.BORDER);

@@ -21,8 +21,8 @@ out vec3 tint;
 void main() {
     vec3 position = inPosition;
     if (billboard == 1) {
-        float half = length(inPosition - inTangent) * 0.70710678;
-        vec2 corner = (vec2(inUv.x, 1.0 - inUv.y) * 2.0 - 1.0) * half;
+        float halfSize = length(inPosition - inTangent) * 0.70710678;
+        vec2 corner = (vec2(inUv.x, 1.0 - inUv.y) * 2.0 - 1.0) * halfSize;
         // As foliage.vert turns it.
         float turn = (fract(sin(dot(inTangent, vec3(12.9898, 78.233, 37.719))) * 43758.5453) - 0.5) * 1.0;
         corner = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * corner;

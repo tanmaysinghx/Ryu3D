@@ -6,6 +6,9 @@ cd "$(dirname "$0")"
 
 LAUNCHER=org.zeronura.nulzs.GameEngine
 JAVA_OPTIONS="--enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow"
+if [ "$(uname -s)" = Darwin ]; then
+    JAVA_OPTIONS="$JAVA_OPTIONS -XstartOnFirstThread"
+fi
 VERSION=$(sed -n 's:^    <version>\(.*\)</version>.*:\1:p' pom.xml | head -n 1)
 INSTALLED_ENGINE=$HOME/.m2/repository/org/zeronura/nulzs-game-engine/$VERSION/nulzs-game-engine-$VERSION.jar
 

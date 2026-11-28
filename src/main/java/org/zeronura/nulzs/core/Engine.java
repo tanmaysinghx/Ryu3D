@@ -54,6 +54,7 @@ public final class Engine {
     private static final double MAX_FRAME_TIME = 0.25;
 
     private final Window window;
+    private Window splash;
     private final Input input = new Input();
     private final TouchControls touchControls = new TouchControls();
     private final Time time;
@@ -106,13 +107,30 @@ public final class Engine {
 
     /** Opens the window, starts {@code initialGame}, and blocks until the engine is closed. */
     public void run(Game initialGame) {
+        run(initialGame, null);
+    }
+
+    /** Opens the branded startup screen before loading the editor or project hub. */
+    public void run(Game initialGame, String startupMessage) {
         try {
-            window.init();
+            window.init(startupMessage == null);
         } catch (RuntimeException | Error e) {
             Diagnostics.writeCrashReport(e, "The window could not be opened.");
             throw e;
         }
         try {
+            if (startupMessage != null) {
+                Branding.installApplicationIcon(window);
+                splash = window.createSplash(StartupSplash.WIDTH, StartupSplash.HEIGHT);
+                try {
+                    StartupSplash.show(splash, input, startupMessage);
+                } finally {
+                    window.makeCurrent();
+                }
+                if (splash.shouldClose() || window.shouldClose()) {
+                    return;
+                }
+            }
             Diagnostics.readGraphics();
             glEnable(GL_DEPTH_TEST);
             if (config.audio() && !audio.open()) {
@@ -152,6 +170,11 @@ public final class Engine {
 
             DebugMode.begin("Input");
             window.pollEvents();
+            if (splash != null && (splash.shouldClose() || window.shouldClose())) {
+                DebugMode.end();
+                DebugMode.frameEnd();
+                break;
+            }
             input.poll(window);
             time.beginFrame((float) frameTime);
             if (gui != null) {
@@ -201,6 +224,12 @@ public final class Engine {
             // With vsync, or a graphics card that is behind, the CPU waits in here for it.
             DebugMode.begin(DebugMode.SWAP);
             window.swapBuffers();
+            if (splash != null && framebufferWidth > 0 && framebufferHeight > 0) {
+                // Reveal the workspace with its first rendered frame already in the front buffer.
+                window.show();
+                splash.destroy();
+                splash = null;
+            }
             DebugMode.end();
             DebugMode.begin(DebugMode.CAP);
             limitFrameRate(now);
@@ -425,6 +454,10 @@ public final class Engine {
             }
             audio.destroy();
         } finally {
+            if (splash != null) {
+                splash.destroy();
+                splash = null;
+            }
             window.destroy();
         }
     }

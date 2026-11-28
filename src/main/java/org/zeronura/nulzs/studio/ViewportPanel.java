@@ -19,9 +19,11 @@ import org.zeronura.nulzs.scene.Entity;
 import org.zeronura.nulzs.scene.Scene;
 import org.zeronura.nulzs.scene.SceneHost;
 import org.zeronura.nulzs.scene.SceneSettings;
+import org.zeronura.nulzs.studio.EditorCamera3D.AxisView;
 import org.zeronura.nulzs.ui.Rect;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import static org.lwjgl.opengl.GL33.*;
@@ -33,6 +35,15 @@ import static org.lwjgl.opengl.GL33.*;
  * through the scene's own camera.
  */
 final class ViewportPanel {
+
+    static final float HEADER_HEIGHT = 30f;
+    private static final float TOOL_SHELF_WIDTH = 42f;
+    private static final float COMPASS_SIZE = 86f;
+    private static final List<AxisView> CAMERA_VIEWS = List.of(
+            AxisView.FRONT, AxisView.RIGHT, AxisView.TOP, AxisView.BACK, AxisView.LEFT, AxisView.BOTTOM);
+    private static final List<String> VIEW_MENU = List.of("Front", "Right", "Top", "Back", "Left", "Bottom", "Frame Selection", "Reset");
+    private static final Color[] AXIS_COLORS = {Theme.AXIS_X, Theme.AXIS_Y, Theme.AXIS_Z};
+    private static final String[] AXIS_LABELS = {"X", "Y", "Z"};
 
     private final StudioScene studio;
     final EditorCamera3D camera3D = new EditorCamera3D();
@@ -63,6 +74,14 @@ final class ViewportPanel {
     private float hoverX = Float.NaN;
     private float hoverY = Float.NaN;
 
+    private record AxisEnd(AxisView side, float x, float y, float depth) {
+        float distanceSquared(float mx, float my) {
+            float dx = x - mx;
+            float dy = y - my;
+            return dx * dx + dy * dy;
+        }
+    }
+
     /** Something a click in the 3D view could pick: an entity, or an object or a tree ({@code item}) on its map. */
     private record Candidate(Entity entity, Object item, float distance) {
     }
@@ -74,7 +93,12 @@ final class ViewportPanel {
 
     /** The picture's rectangle this frame, in GUI units; set before drawing so the scene goes in the right place. */
     void layout(Rect content) {
-        rect = content;
+        rect = canvas(content);
+    }
+
+    private static Rect canvas(Rect content) {
+        float shelf = Math.min(TOOL_SHELF_WIDTH, Math.max(0f, content.width() - 40f));
+        return new Rect(content.x() + shelf, content.y(), content.width() - shelf, content.height());
     }
 
     Rect rect() {
@@ -122,7 +146,10 @@ final class ViewportPanel {
         } else {
             camera.setAspectRatio(width, height);
         }
-        Color sky = doc.settings.mode == SceneSettings.Mode.WORLD_3D ? world.skyColor() : Theme.VIEWPORT_2D;
+        Color sky = studio.playing() || studio.prefs.sceneBackground ? world.skyColor() : Theme.VIEWPORT_3D;
+        if (doc.settings.mode != SceneSettings.Mode.WORLD_3D) {
+            sky = Theme.VIEWPORT_2D;
+        }
         glClearColor(sky.r(), sky.g(), sky.b(), 1f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         // The shadow map is drawn with the scissor test on otherwise, and would be cut to the viewport's corner of it.
@@ -162,8 +189,8 @@ final class ViewportPanel {
         }
         float cx = Math.round(gridCentre.x / step) * step;
         float cz = Math.round(gridCentre.z / step) * step;
-        Color minor = new Color(0.55f, 0.57f, 0.62f, 0.2f);
-        Color major = new Color(0.6f, 0.62f, 0.68f, 0.42f);
+        Color minor = new Color(0.55f, 0.57f, 0.62f, 0.13f);
+        Color major = new Color(0.6f, 0.62f, 0.68f, 0.28f);
         for (int i = -count; i <= count; i++) {
             float xLine = cx + i * step;
             float zLine = cz + i * step;
@@ -176,8 +203,8 @@ final class ViewportPanel {
                 lines.line(cx - extent, 0f, zLine, cx + extent, 0f, zLine, zMajor ? major : minor);
             }
         }
-        lines.line(cx - extent, 0f, 0f, cx + extent, 0f, 0f, Theme.AXIS_X.withAlpha(0.75f));
-        lines.line(0f, 0f, cz - extent, 0f, 0f, cz + extent, Theme.AXIS_Z.withAlpha(0.75f));
+        lines.line(cx - extent, 0f, 0f, cx + extent, 0f, 0f, Theme.AXIS_X.withAlpha(0.60f));
+        lines.line(0f, 0f, cz - extent, 0f, 0f, cz + extent, Theme.AXIS_Z.withAlpha(0.60f));
         return extent;
     }
 
@@ -203,7 +230,7 @@ final class ViewportPanel {
             CameraView3D cameraView = entity.get(CameraView3D.class);
             boolean selected = doc.isSelected(entity);
             if (cameraView != null && !studio.playing()) {
-                frustum(entity, cameraView, selected ? Theme.HIGHLIGHT : new Color(0.8f, 0.82f, 0.86f, 0.55f));
+                frustum(entity, cameraView, selected ? Theme.HIGHLIGHT : new Color(0.8f, 0.82f, 0.86f, 0.38f));
             }
             if (!selected || pick != null && entity == pick.entity(doc)) {
                 // A map with something on it picked outlines that, not the whole map.
@@ -296,9 +323,13 @@ final class ViewportPanel {
     /** The viewport's toolbar, the gizmo and picking, the camera controls, and drops. */
     void gui(Ui ui, Rect area) {
         SceneDocument doc = studio.doc();
-        Rect bar = new Rect(area.x(), area.y(), area.width(), 30f);
-        Rect content = new Rect(area.x(), area.y() + bar.height(), area.width(), area.height() - bar.height());
+        Rect bar = new Rect(area.x(), area.y(), area.width(), HEADER_HEIGHT);
+        Rect body = new Rect(area.x(), area.y() + bar.height(), area.width(), area.height() - bar.height());
+        Rect content = canvas(body);
         toolbar(ui, bar, doc);
+        if (content.x() > body.x()) {
+            studio.drawViewportTools(ui, new Rect(body.x(), body.y(), content.x() - body.x(), body.height()));
+        }
         if (doc == null) {
             ui.textCentered("No scene open", content, Theme.TEXT_MUTED);
             return;
@@ -309,9 +340,15 @@ final class ViewportPanel {
         if (!rendered || view == null) {
             return;
         }
-        boolean hover = ui.hover(content);
-        if (hover && ui.input.isMousePressed(MouseButton.LEFT) || hover && ui.input.isMousePressed(MouseButton.RIGHT)
-                || hover && ui.input.isMousePressed(MouseButton.MIDDLE)) {
+        Rect compass = !twoD && !studio.playing() && content.width() >= COMPASS_SIZE + 20f
+                && content.height() >= COMPASS_SIZE + 10f
+                ? new Rect(content.x() + content.width() - COMPASS_SIZE - 8f, content.y() + 8f, COMPASS_SIZE, COMPASS_SIZE)
+                : null;
+        boolean overCompass = compass != null && ui.hover(compass);
+        boolean pointerInView = ui.hover(content);
+        boolean hover = pointerInView && !overCompass;
+        if (pointerInView && (ui.input.isMousePressed(MouseButton.LEFT) || ui.input.isMousePressed(MouseButton.RIGHT)
+                || ui.input.isMousePressed(MouseButton.MIDDLE))) {
             studio.setFocus(StudioScene.Focus.VIEWPORT);
         }
         ui.gui.pushClip(content);
@@ -330,7 +367,7 @@ final class ViewportPanel {
             }
         }
         boolean gizmoHasPointer = false;
-        if (showGizmos && editable && studio.drawingTool() == null) {
+        if (showGizmos && editable && !studio.selectionMode() && studio.drawingTool() == null) {
             boolean free = hover && cameraButton < 0 && !boxSelect && !ui.dragging() && !toolHasPointer;
             gizmoHasPointer = gizmo.update(ui, view, doc, studio.tool(), studio.prefs.localSpace, studio.snapping(),
                     studio.prefs.moveSnap, studio.prefs.rotateSnap, studio.prefs.scaleSnap, free);
@@ -352,7 +389,9 @@ final class ViewportPanel {
         if (studio.drawingTool() != null) {
             SceneTool.banner(ui, content, studio.drawingTool().hint());
         }
-        drops(ui, doc, content);
+        if (!overCompass) {
+            drops(ui, doc, content);
+        }
         if (boxSelect) {
             Rect box = boxRect(ui);
             ui.gui.rect(box, Theme.ACCENT.withAlpha(0.15f));
@@ -360,15 +399,20 @@ final class ViewportPanel {
         }
         ui.gui.popClip();
         overlayText(ui, doc, content);
+        if (compass != null) {
+            axisCompass(ui, compass, overCompass && cameraButton < 0 && !leftDown && !gizmo.dragging() && !ui.dragging());
+        }
     }
 
     private void toolbar(Ui ui, Rect bar, SceneDocument doc) {
         ui.fill(bar, Theme.PANEL_HEADER);
         ui.hline(bar.x(), bar.y() + bar.height() - 1f, bar.width(), Theme.BORDER);
         float x = bar.x() + 6f;
-        Rect three = new Rect(x, bar.y() + 4f, 36f, 22f);
-        Rect two = new Rect(x + 36f, bar.y() + 4f, 36f, 22f);
-        ui.gui.rounded(new Rect(x, bar.y() + 4f, 72f, 22f), Theme.RADIUS, Theme.FIELD);
+        float side = Theme.CONTROL_SIZE;
+        float y = bar.centerY() - side * 0.5f;
+        Rect three = new Rect(x, y, 36f, side);
+        Rect two = new Rect(x + 36f, y, 36f, side);
+        ui.gui.rounded(new Rect(x, y, 72f, side), Theme.RADIUS, Theme.FIELD);
         if (ui.flatButton("view3d", "3D", three, !twoD)) {
             twoD = false;
         }
@@ -376,22 +420,28 @@ final class ViewportPanel {
             twoD = true;
         }
         x += 82f;
-        if (ui.iconButton("grid", Icon.GRID, new Rect(x, bar.y() + 3f, 24f, 24f), "Show the grid", showGrid)) {
+        if (ui.iconButton("grid", Icon.GRID, new Rect(x, y, side, side), "Show the grid", showGrid)) {
             showGrid = !showGrid;
         }
-        x += 28f;
-        if (ui.iconButton("gizmos", Icon.MOVE, new Rect(x, bar.y() + 3f, 24f, 24f), "Show the gizmo on the selection",
+        x += side + 4f;
+        if (ui.iconButton("gizmos", Icon.MOVE, new Rect(x, y, side, side), "Show the gizmo on the selection",
                 showGizmos)) {
             showGizmos = !showGizmos;
         }
-        x += 34f;
+        x += side + 8f;
         if (!twoD) {
-            Rect views = new Rect(x, bar.y() + 4f, 104f, 22f);
-            ui.dropdown("cameraViews", views, "Views", List.of("Front", "Right", "Top", "Frame Selection", "Reset"),
+            if (ui.iconButton("viewportBackground", Icon.LIGHT, new Rect(x, y, side, side),
+                    "Show the scene background while editing", studio.prefs.sceneBackground)) {
+                studio.prefs.sceneBackground = !studio.prefs.sceneBackground;
+                studio.prefs.save();
+            }
+            x += side + 4f;
+            Rect views = new Rect(x, y, 104f, side);
+            ui.dropdown("cameraViews", views, "Views", VIEW_MENU,
                     i -> {
-                        if (i <= 2) {
-                            camera3D.view(i);
-                        } else if (i == 3) {
+                        if (i < CAMERA_VIEWS.size()) {
+                            camera3D.view(CAMERA_VIEWS.get(i));
+                        } else if (i == CAMERA_VIEWS.size()) {
                             frameSelection();
                         } else {
                             camera3D.pivot.set(0f, 0.5f, 0f);
@@ -403,21 +453,24 @@ final class ViewportPanel {
             x += 112f;
             ui.textIn("Speed", bar, x, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
             x += ui.width("Speed", Theme.SMALL_SCALE) + 6f;
-            ui.number("flySpeed", new Rect(x, bar.y() + 4f, 52f, 22f), studio.prefs.cameraSpeed, 0.1, 0.5, 500, false,
+            ui.number("flySpeed", new Rect(x, y, 52f, side), studio.prefs.cameraSpeed, 0.1, 0.5, 500, false,
                     v -> studio.prefs.cameraSpeed = (float) v);
+            x += 52f;
         }
         if (doc != null) {
-            String info = doc.scene.entities().size() + " entities   " + Math.round(studio.time().fps()) + " FPS";
-            ui.textRight(info, bar, bar.x() + bar.width() - 10f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+            String info = doc.scene.entities().size() + " entities";
+            float end = bar.x() + bar.width() - 10f;
+            if (end - ui.width(info, Theme.SMALL_SCALE) >= x + 12f) {
+                ui.textRight(info, bar, end, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+            }
         }
     }
 
     private void overlayText(Ui ui, SceneDocument doc, Rect content) {
-        String mode = studio.playing() ? (studio.paused() ? "Paused" : "Playing") : twoD ? "2D" : "Perspective";
+        AxisView aligned = twoD || studio.playing() ? null : camera3D.alignedView();
+        String mode = studio.playing() ? (studio.paused() ? "Paused" : "Playing")
+                : twoD ? "2D" : aligned == null ? "Perspective" : aligned.label;
         ui.text(mode, content.x() + 10f, content.y() + 10f, Theme.SMALL_SCALE, Color.WHITE.withAlpha(0.75f));
-        if (!twoD && !studio.playing()) {
-            axisCompass(ui, new Vector2f(content.x() + content.width() - 44f, content.y() + 44f));
-        }
         if (twoD && doc.settings.mode == SceneSettings.Mode.WORLD_3D && doc.scene.entities().stream().noneMatch(
                 e -> e.has(SpriteRenderer.class))) {
             ui.textCentered("This is a 3D scene: switch to 3D, or set Mode to 2D in the scene's settings",
@@ -426,25 +479,57 @@ final class ViewportPanel {
         }
     }
 
-    /** The little X, Y and Z in the corner that shows which way the camera faces. */
-    private void axisCompass(Ui ui, Vector2f centre) {
-        Matrix4f viewMatrix = new Matrix4f().lookAt(camera3D.position(new Vector3f()), camera3D.pivot, new Vector3f(0, 1, 0));
-        Vector3f[] axes = {new Vector3f(1, 0, 0), new Vector3f(0, 1, 0), new Vector3f(0, 0, 1)};
-        Color[] colors = {Theme.AXIS_X, Theme.AXIS_Y, Theme.AXIS_Z};
-        String[] names = {"X", "Y", "Z"};
-        ui.gui.circle(centre.x, centre.y, 30f, new Color(0f, 0f, 0f, 0.25f));
-        Integer[] order = {0, 1, 2};
-        Vector3f[] turned = new Vector3f[3];
-        for (int i = 0; i < 3; i++) {
-            turned[i] = viewMatrix.transformDirection(new Vector3f(axes[i]));
+    /** Camera-oriented markers for all six sides. Near markers win when looking directly down an axis. */
+    private void axisCompass(Ui ui, Rect compass, boolean interactive) {
+        float cx = compass.centerX();
+        float cy = compass.centerY();
+        Vector3f right = camera3D.right(new Vector3f());
+        Vector3f up = camera3D.up(new Vector3f());
+        Vector3f depth = camera3D.forward(new Vector3f()).negate();
+        List<AxisEnd> ends = new ArrayList<>(6);
+        for (AxisView side : AxisView.values()) {
+            int component = side.component;
+            ends.add(new AxisEnd(side, cx + right.get(component) * side.sign * 29f,
+                    cy - up.get(component) * side.sign * 29f, depth.get(component) * side.sign));
         }
-        java.util.Arrays.sort(order, (a, b) -> Float.compare(turned[a].z, turned[b].z));
-        for (int i : order) {
-            float ex = centre.x + turned[i].x * 22f;
-            float ey = centre.y - turned[i].y * 22f;
-            ui.gui.line(centre.x, centre.y, ex, ey, 2f, colors[i]);
-            ui.gui.circle(ex, ey, 7f, colors[i]);
-            ui.textCentered(names[i], new Rect(ex - 7f, ey - 7f, 14f, 14f), 1.2f, Theme.WINDOW);
+        ends.sort(Comparator.comparingDouble(AxisEnd::depth));
+        AxisEnd hot = null;
+        float nearest = 11f * 11f;
+        for (AxisEnd end : ends) {
+            float distance = end.distanceSquared(ui.mouseX(), ui.mouseY());
+            if (interactive && distance <= nearest) {
+                hot = end;
+                nearest = distance;
+            }
+            Color color = AXIS_COLORS[end.side().component];
+            if (end.side().sign > 0) {
+                ui.gui.line(cx, cy, end.x(), end.y(), 1.4f, color.withAlpha(0.78f));
+            }
+        }
+        for (AxisEnd end : ends) {
+            AxisView side = end.side();
+            boolean positive = side.sign > 0;
+            Color color = AXIS_COLORS[side.component];
+            if (end == hot) {
+                ui.gui.circle(end.x(), end.y(), 10f, Theme.WINDOW.withAlpha(0.8f));
+                color = color.lerp(Color.WHITE, 0.35f);
+            }
+            ui.gui.circle(end.x(), end.y(), positive ? 8f : 5f, positive ? color : color.withAlpha(0.56f));
+            if (positive) {
+                ui.textCentered(AXIS_LABELS[side.component], new Rect(end.x() - 8f, end.y() - 8f, 16f, 16f),
+                        1.25f, Theme.WINDOW);
+            }
+        }
+        if (hot != null) {
+            ui.cursor(Window.CursorShape.HAND);
+            AxisView side = hot.side();
+            AxisView target = camera3D.alignedView() == side ? side.opposite() : side;
+            Rect hit = new Rect(hot.x() - 11f, hot.y() - 11f, 22f, 22f);
+            String id = "axis:" + side.name();
+            ui.tooltip(id, hit, target.label + " view");
+            if (ui.clicked(id, hit)) {
+                camera3D.view(target);
+            }
         }
     }
 
@@ -461,7 +546,7 @@ final class ViewportPanel {
             if (view.project(entity.transform().worldPosition(new Vector3f()), screen) && screen.z < 1f) {
                 Rect r = new Rect(screen.x - 11f, screen.y - 11f, 22f, 22f);
                 ui.gui.circle(r.centerX(), r.centerY(), 12f, new Color(0f, 0f, 0f, 0.4f));
-                Icon.CAMERA.draw(ui.gui, r.x() + 3f, r.y() + 3f, 16f, doc.isSelected(entity) ? Theme.HIGHLIGHT : Theme.TEXT_BRIGHT);
+                Icon.CAMERA.drawCentered(ui, r, Theme.ICON_SIZE, doc.isSelected(entity) ? Theme.HIGHLIGHT : Theme.TEXT_BRIGHT);
             }
         }
     }

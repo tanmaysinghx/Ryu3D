@@ -1,6 +1,8 @@
 package org.zeronura.nulzs.project;
 
 import org.zeronura.nulzs.core.Engine;
+import org.zeronura.nulzs.core.Branding;
+import org.zeronura.nulzs.render.Texture;
 import org.zeronura.nulzs.core.EngineConfig;
 import org.zeronura.nulzs.core.Game;
 import org.zeronura.nulzs.graphics2d.Color;
@@ -32,6 +34,9 @@ public final class ProjectHub implements Game {
 
     @Override
     public void start(Engine engine) {
+        if (!System.getProperty("engine.window", "").matches("\\d+x\\d+")) {
+            engine.window().maximize();
+        }
         engine.setLauncher(this, hubConfig);
         engine.scenes().set(new HubScene());
     }
@@ -40,6 +45,9 @@ public final class ProjectHub implements Game {
 
         private static final Color ERROR = Color.rgb(0xF07178);
         private static final Color SUCCESS = Color.rgb(0xA3D977);
+        private static final Color ACCENT = Color.rgb(0x99B9FF);
+        private static final Color PANEL = Color.rgb(0x232830);
+        private static final Color ROW = Color.rgb(0x2E353F);
 
         private List<ProjectInfo> projects = List.of();
         private String defaultProject;
@@ -47,12 +55,19 @@ public final class ProjectHub implements Game {
         private String status;
         private Color statusColor = ERROR;
         private float scroll;
+        private Texture dragon;
 
         @Override
         protected void onStart() {
-            setBackgroundColor(Color.rgb(0x12161D));
+            setBackgroundColor(Color.rgb(0x15181D));
+            dragon = Branding.loadMark();
             status = initialMessage;
             refresh();
+        }
+
+        @Override
+        protected void onExit() {
+            if (dragon != null) dragon.delete();
         }
 
         private void refresh() {
@@ -72,25 +87,28 @@ public final class ProjectHub implements Game {
             float width = gui.width();
             float height = gui.height();
             float margin = Math.max(40f, width * 0.04f);
-            Gui.Style style = gui.style();
-
-            gui.text("Nulzs Game Engine", margin, margin, 8f, Color.WHITE);
-            gui.text("Project Hub", margin, margin + gui.textHeight(8f) + 20f, 3f, style.mutedText);
+            float titleX = margin;
+            if (dragon != null) {
+                gui.image(dragon, new Rect(margin, margin, 94f, 94f), Color.WHITE);
+                titleX += 112f;
+            }
+            gui.text("Nulzs Game Engine", titleX, margin + 4f, 6f, Color.WHITE);
+            gui.text("Project Hub", titleX, margin + gui.textHeight(6f) + 16f, 3f, ACCENT);
 
             float top = margin + 170f;
             float listWidth = width * 0.58f - margin;
             Rect listPanel = new Rect(margin, top, listWidth, height - top - margin);
-            gui.panel(listPanel);
+            gui.panel(listPanel, PANEL);
             drawProjectList(gui, listPanel);
 
             float sideX = margin + listWidth + 32f;
             float sideWidth = width - sideX - margin;
             Rect createPanel = new Rect(sideX, top, sideWidth, 340f);
-            gui.panel(createPanel);
+            gui.panel(createPanel, PANEL);
             drawCreatePanel(gui, createPanel);
 
             Rect helpPanel = new Rect(sideX, top + 372f, sideWidth, height - top - 372f - margin);
-            gui.panel(helpPanel);
+            gui.panel(helpPanel, PANEL);
             drawHelp(gui, helpPanel);
         }
 
@@ -121,9 +139,10 @@ public final class ProjectHub implements Game {
             for (int i = first; i < Math.min(projects.size(), first + visibleRows); i++) {
                 ProjectInfo project = projects.get(i);
                 Rect row = new Rect(panel.x() + pad, listTop + (i - first) * rowHeight, panel.width() - 2f * pad, rowHeight - 12f);
-                gui.rect(row, Color.rgb(0x1C222C));
+                gui.rect(row, ROW);
                 boolean isDefault = project.name().equalsIgnoreCase(defaultProject);
-                gui.text(project.name() + (isDefault ? "  (default)" : ""), row.x() + 20f, row.y() + 18f, 3.5f, Color.WHITE);
+                gui.text(project.name() + (isDefault ? "  (default)" : ""), row.x() + 20f, row.y() + 18f, 3.5f,
+                        isDefault ? ACCENT : Color.WHITE);
                 String description = project.description().isEmpty() ? project.gameClass() : project.description();
                 gui.text(fit(gui, description, row.width() - 670f, 2f), row.x() + 20f, row.y() + 62f, 2f, style.mutedText);
 

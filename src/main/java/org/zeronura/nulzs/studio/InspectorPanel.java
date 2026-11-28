@@ -5,6 +5,7 @@ import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.zeronura.nulzs.graphics2d.Color;
+import org.zeronura.nulzs.graphics2d.Sprite2D;
 import org.zeronura.nulzs.render.Texture;
 import org.zeronura.nulzs.graphics3d.WearsMaterial;
 import org.zeronura.nulzs.scene.Asset;
@@ -101,7 +102,7 @@ final class InspectorPanel {
             entity.setActive(active);
             doc.changed();
         }
-        EntityBounds.iconOf(entity).draw(ui.gui, left + 26f, row.centerY() - 9f, 18f, Theme.TEXT_MUTED);
+        EntityBounds.iconOf(entity).drawInRow(ui, left + 26f, row, Theme.TEXT_MUTED);
         ui.textField("name:" + key, new Rect(left + 50f, y, width - 50f, row.height()), entity.name(), "Name", name -> {
             if (!name.isBlank() && !name.equals(entity.name())) {
                 entity.setName(name.trim());
@@ -158,7 +159,7 @@ final class InspectorPanel {
         String key = "mapItem:" + pick.entityId + ":" + (pick.tree ? "tree" : "object") + ":" + pick.index();
 
         Rect row = new Rect(left, y, width, Theme.FIELD_HEIGHT + 4f);
-        (pick.tree ? Icon.TREE : Icon.MODEL).draw(ui.gui, left + 2f, row.centerY() - 9f, 18f, Theme.TEXT_MUTED);
+        (pick.tree ? Icon.TREE : Icon.MODEL).drawInRow(ui, left + 2f, row, Theme.TEXT_MUTED);
         float backWidth = ui.width("Select Map") + 24f;
         Rect back = new Rect(left + width - backWidth, y + 1f, backWidth, row.height() - 2f);
         ui.textIn(ui.fit(pick.name(doc), back.x() - left - 34f), row, left + 28f, Theme.TEXT_BRIGHT);
@@ -220,19 +221,19 @@ final class InspectorPanel {
             doc.changed();
         };
         if (!section(ui, key + ":object", "Map Object", Icon.MODEL, null, null, () -> List.of(
-                new Menu.Command("Stand on the Ground", () -> {
+                new Menu.Command(Icon.MOVE, "Stand on the Ground", () -> {
                     object.offsetY = 0f;
                     object.pitch = 0f;
                     object.roll = 0f;
                     moved.run();
                 }),
-                new Menu.Command("Reset Rotation", () -> {
+                new Menu.Command(Icon.ROTATE, "Reset Rotation", () -> {
                     object.yaw = 0f;
                     object.pitch = 0f;
                     object.roll = 0f;
                     moved.run();
                 }),
-                new Menu.Command("Reset Scale", () -> {
+                new Menu.Command(Icon.SCALE, "Reset Scale", () -> {
                     object.scale = 1f;
                     moved.run();
                 })))) {
@@ -246,7 +247,7 @@ final class InspectorPanel {
             org.zeronura.nulzs.worldmap.PrefabCatalog.Prefab prefab = shown.prefabOf(object);
             ui.gui.rounded(field, Theme.RADIUS, ui.hover(field) ? Theme.HOVER : Theme.FIELD);
             ui.gui.roundedOutline(field, Theme.RADIUS, 1f, Theme.FIELD_BORDER);
-            Icon.MODEL.draw(ui.gui, field.x() + 5f, field.centerY() - 7f, 14f, Theme.TEXT_MUTED);
+            Icon.MODEL.drawInRow(ui, field.x() + 5f, field, Theme.TEXT_MUTED);
             ui.textIn(ui.fit(prefab == null ? object.prefab : PrefabPicker.label(prefab), field.width() - 30f), field,
                     field.x() + 24f, Theme.TEXT);
             if (ui.clicked(key + ":prefab", field) && shown.prefabs() != null) {
@@ -310,11 +311,11 @@ final class InspectorPanel {
             doc.changed();
         };
         if (section(ui, key + ":tree", "Map Tree", Icon.TREE, null, null, () -> List.of(
-                new Menu.Command("Reset Turn", () -> {
+                new Menu.Command(Icon.ROTATE, "Reset Turn", () -> {
                     tree.yaw = 0f;
                     moved.run();
                 }),
-                new Menu.Command("Reset Scale", () -> {
+                new Menu.Command(Icon.SCALE, "Reset Scale", () -> {
                     tree.scale = 1f;
                     moved.run();
                 })))) {
@@ -469,14 +470,14 @@ final class InspectorPanel {
 
     private void transform(Ui ui, SceneDocument doc, Entity entity, String key) {
         if (!section(ui, "transform", "Transform", Icon.MOVE, null, null, () -> List.of(
-                new Menu.Command("Reset", () -> {
+                new Menu.Command(Icon.MOVE, "Reset", () -> {
                     entity.transform().position.zero();
                     entity.transform().rotation.identity();
                     entity.transform().scale.set(1f);
                     doc.changed();
                 }),
-                new Menu.Command("Copy Position", () -> ui.input.setClipboard(vectorText(entity.transform().position))),
-                new Menu.Command("Paste Position", () -> {
+                new Menu.Command(Icon.COPY, "Copy Position", () -> ui.input.setClipboard(vectorText(entity.transform().position))),
+                new Menu.Command(Icon.PASTE, "Paste Position", () -> {
                     float[] v = parseVector(ui.input.clipboard(), 3);
                     if (v != null) {
                         entity.transform().position.set(v[0], v[1], v[2]);
@@ -531,7 +532,7 @@ final class InspectorPanel {
         String foldKey = key + ":" + index + ":" + type.getName();
         if (component instanceof MissingComponent missing) {
             boolean open = section(ui, foldKey, "Missing script " + simpleName(missing.type()), Icon.WARNING, Theme.ERROR, null,
-                    () -> List.of(new Menu.Command("Remove Component", () -> {
+                    () -> List.of(new Menu.Command(Icon.TRASH, "Remove Component", () -> {
                         entity.remove(component);
                         doc.changed();
                     })));
@@ -568,14 +569,14 @@ final class InspectorPanel {
         List<Menu.Item> items = new ArrayList<>();
         Path source = studio.catalog.sourceOf(component.getClass());
         if (source != null) {
-            items.add(new Menu.Command("Edit Script", () -> studio.openCode(source, 1)));
+            items.add(new Menu.Command(Icon.SCRIPT, "Edit Script", () -> studio.openCode(source, 1)));
             items.add(Menu.SEPARATOR);
         }
-        items.add(new Menu.Command("Move Up", () -> studio.moveComponent(entity, index, -1)).enabledWhen(() -> index > 0));
-        items.add(new Menu.Command("Move Down", () -> studio.moveComponent(entity, index, 1)).enabledWhen(() -> index < count - 1));
-        items.add(new Menu.Command("Reset", () -> studio.resetComponent(entity, index)));
+        items.add(new Menu.Command(Icon.UP, "Move Up", () -> studio.moveComponent(entity, index, -1)).enabledWhen(() -> index > 0));
+        items.add(new Menu.Command(Icon.CHEVRON_DOWN, "Move Down", () -> studio.moveComponent(entity, index, 1)).enabledWhen(() -> index < count - 1));
+        items.add(new Menu.Command(Icon.MOVE, "Reset", () -> studio.resetComponent(entity, index)));
         items.add(Menu.SEPARATOR);
-        items.add(new Menu.Command("Remove Component", () -> {
+        items.add(new Menu.Command(Icon.TRASH, "Remove Component", () -> {
             entity.remove(component);
             doc.changed();
         }));
@@ -620,14 +621,14 @@ final class InspectorPanel {
         boolean open = !folded.contains(key);
         if (visible(header.y(), header.height())) {
             ui.gui.rounded(header, 3f, ui.hover(header) ? Theme.HOVER : Theme.SECTION);
-            (open ? Icon.CHEVRON_DOWN : Icon.CHEVRON_RIGHT).draw(ui.gui, header.x() + 4f, header.centerY() - 7f, 14f,
+            (open ? Icon.CHEVRON_DOWN : Icon.CHEVRON_RIGHT).drawInRow(ui, header.x() + 4f, header, Theme.SMALL_ICON_SIZE,
                     Theme.TEXT_MUTED);
             float x = header.x() + 22f;
             if (enabled != null) {
                 enabled[0] = ui.checkbox("enabled:" + key, new Rect(x, header.y(), 18f, header.height()), enabled[0]);
                 x += 24f;
             }
-            icon.draw(ui.gui, x, header.centerY() - 8f, 16f, titleColor != null ? titleColor : Theme.TEXT_MUTED);
+            icon.drawInRow(ui, x, header, titleColor != null ? titleColor : Theme.TEXT_MUTED);
             x += 22f;
             ui.textIn(ui.fit(title, header.x() + header.width() - x - 30f), header, x,
                     titleColor != null ? titleColor : Theme.TEXT_BRIGHT);
@@ -658,9 +659,11 @@ final class InspectorPanel {
 
     private void label(Ui ui, String text, Rect row, String tooltip) {
         float labelWidth = row.width() * LABEL_SHARE - 6f;
-        ui.textIn(ui.fit(text, labelWidth), row, row.x() + 4f, Theme.TEXT_MUTED);
-        if (tooltip != null) {
-            ui.tooltip("label:" + text + row.y(), new Rect(row.x(), row.y(), labelWidth, row.height()), tooltip);
+        String caption = ui.fit(text, labelWidth, Theme.SMALL_SCALE);
+        ui.textIn(caption, row, row.x() + 4f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+        if (tooltip != null || !caption.equals(text)) {
+            ui.tooltip("label:" + text + row.y(), new Rect(row.x(), row.y(), labelWidth, row.height()),
+                    tooltip == null ? text : tooltip);
         }
     }
 
@@ -741,8 +744,9 @@ final class InspectorPanel {
             case STRING -> {
                 Asset asset = property.asset();
                 if (asset != null) {
-                    assetField(ui, id, field, (String) value, asset.value(), text -> {
-                        property.set(owner, text);
+                    boolean texture = property.field().getDeclaringClass() == Sprite2D.class && property.name().equals("image");
+                    assetField(ui, id, field, (String) value, asset.value(), texture, text -> {
+                        property.set(owner, texture ? studio.spriteImageReference(text) : text);
                         changed.run();
                     });
                 } else {
@@ -846,7 +850,7 @@ final class InspectorPanel {
             y += Theme.FIELD_HEIGHT + 4f;
             if (visible(partRow.y(), partRow.height())) {
                 float labelWidth = partRow.width() * LABEL_SHARE - 6f;
-                Icon.CHEVRON_RIGHT.draw(ui.gui, partRow.x() + 2f, partRow.centerY() - 5f, 10f, Theme.TEXT_DISABLED);
+                Icon.CHEVRON_RIGHT.draw(ui, partRow.x() + 2f, partRow.centerY() - 5f, 10f, Theme.TEXT_DISABLED);
                 ui.textIn(ui.fit(part, labelWidth - 14f, Theme.SMALL_SCALE), partRow, partRow.x() + 14f, Theme.SMALL_SCALE,
                         Theme.TEXT_MUTED);
                 ui.tooltip("partLabel:" + id + part, new Rect(partRow.x(), partRow.y(), labelWidth, partRow.height()),
@@ -1051,12 +1055,18 @@ final class InspectorPanel {
         }
     }
 
-    private void assetField(Ui ui, String id, Rect field, String value, String[] extensions,
+    private void assetField(Ui ui, String id, Rect field, String value, String[] extensions, boolean texture,
                             java.util.function.Consumer<String> set) {
         Rect text = new Rect(field.x(), field.y(), field.width() - 26f, field.height());
         Rect pick = new Rect(field.x() + field.width() - 24f, field.y(), 24f, field.height());
-        ui.monoField(id, text, value, "none", set);
-        if (ui.iconButton(id + ":pick", Icon.FOLDER, pick, "Choose a file from the project", false)) {
+        String shown = texture ? studio.engine().assets().textureLabel(value) : value;
+        boolean missing = texture && value != null && !value.isBlank() && shown == null;
+        ui.monoField(id, text, shown == null ? "" : shown, missing ? "Missing texture" : "none", set);
+        if (missing) {
+            ui.gui.roundedOutline(text, Theme.RADIUS, 1f, Theme.WARNING);
+        }
+        String hint = missing ? "Choose a replacement for this texture" : "Choose a file from the project";
+        if (ui.iconButton(id + ":pick", Icon.FOLDER, pick, hint, false)) {
             AssetPicker.open(ui, studio, id, field.x(), field.y() + field.height() + 2f, Math.max(field.width(), 320f),
                     extensions, set);
         }
@@ -1088,7 +1098,7 @@ final class InspectorPanel {
         ui.gui.roundedOutline(field, Theme.RADIUS, dragOver ? 2f : 1f, dragOver ? Theme.ACCENT : Theme.FIELD_BORDER);
         String typeName = needs == null ? "Entity" : needs.getSimpleName();
         if (value != null && !value.isDestroyed()) {
-            EntityBounds.iconOf(value).draw(ui.gui, field.x() + 5f, field.centerY() - 7f, 14f, Theme.REFERENCE_WIRE);
+            EntityBounds.iconOf(value).drawInRow(ui, field.x() + 5f, field, Theme.REFERENCE_WIRE);
             ui.textIn(ui.fit(value.name() + (needs == null ? "" : " (" + typeName + ")"), field.width() - 48f), field,
                     field.x() + 24f, Theme.TEXT);
         } else {
@@ -1129,7 +1139,7 @@ final class InspectorPanel {
         Rect title = new Rect(left, y, width, Theme.FIELD_HEIGHT);
         y += Theme.FIELD_HEIGHT + 2f;
         if (visible(title.y(), title.height())) {
-            Icon.SIGNAL.draw(ui.gui, left, title.centerY() - 7f, 14f, Theme.SIGNAL_WIRE);
+            Icon.SIGNAL.drawInRow(ui, left, title, Theme.SIGNAL_WIRE);
             ui.textIn(property.label() + "  (" + signal.connections().size() + ")", title, left + 20f, Theme.TEXT);
             ui.tooltip("signal:" + id, title, property.tooltip() != null ? property.tooltip()
                     : "Called when the component emits it: wire it to a method on another entity");
@@ -1217,7 +1227,7 @@ final class InspectorPanel {
     private void asset(Ui ui, Path file) {
         String name = file.getFileName().toString();
         AssetKind kind = AssetKind.of(file);
-        kind.icon().draw(ui.gui, left, y, 22f, Theme.TEXT_MUTED);
+        kind.icon().draw(ui, left, y, 22f, Theme.TEXT_MUTED);
         ui.heading(ui.fit(name, width - 30f), left + 30f, y + 3f, Theme.TEXT_BRIGHT);
         y += 32f;
         ui.text(ui.fit(studio.displayPath(file), width), left, y, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
@@ -1258,7 +1268,22 @@ final class InspectorPanel {
                 y += 36f;
             }
             case IMAGE -> {
-                Texture preview = studio.assets.preview(file);
+                String path = studio.assetPath(file);
+                boolean pixelArt = path != null && studio.engine().assets().spritePixelArt(path);
+                if (path != null) {
+                    Rect row = new Rect(left, y, width, Theme.FIELD_HEIGHT);
+                    label(ui, "Sprite Filter", row, "Default filtering for sprites that use this image");
+                    List<String> filters = List.of("Smooth", "Pixel Art");
+                    ui.dropdown("spriteFilter:" + path, valueRect(row), filters.get(pixelArt ? 1 : 0), filters, choice -> {
+                        try {
+                            studio.engine().assets().setSpritePixelArt(path, choice == 1);
+                        } catch (IOException e) {
+                            studio.status("Could not save sprite filter: " + e.getMessage(), true);
+                        }
+                    });
+                    y += Theme.ROW + 4f;
+                }
+                Texture preview = studio.assets.preview(file, pixelArt);
                 if (preview != null) {
                     float w = width;
                     float h = w * preview.getHeight() / (float) Math.max(1, preview.getWidth());

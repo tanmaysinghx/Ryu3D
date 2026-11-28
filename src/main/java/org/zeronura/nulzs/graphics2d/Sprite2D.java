@@ -6,14 +6,13 @@ import org.zeronura.nulzs.scene.Scene;
 import org.zeronura.nulzs.scene.Tooltip;
 
 /**
- * A picture in a 2D scene, named by its asset path so the editor can set it by dropping an image from the Project
- * panel. With no image it is a rectangle of its colour.
+ * A picture in a 2D scene, named by a path or a stable texture asset ID. With no image it is a rectangle of its colour.
  */
 public class Sprite2D extends SpriteRenderer {
 
     @Asset({"png", "jpg", "jpeg", "bmp", "tga"})
     public String image = "";
-    @Tooltip("Sample the image's pixels sharply, for pixel art, rather than smoothly")
+    @Tooltip("Force nearest-neighbour sampling. When off, use the image’s Sprite Filter setting.")
     public boolean pixelArt;
     @Tooltip("Keep Width and Height at the image's own size in pixels")
     public boolean nativeSize;
@@ -52,7 +51,7 @@ public class Sprite2D extends SpriteRenderer {
             region = null;
             if (!wanted.isEmpty() && scene() != null && scene().engine() != null) {
                 try {
-                    Texture texture = pixelArt ? scene().assets().pixelTexture(wanted) : scene().assets().texture(wanted);
+                    Texture texture = scene().assets().spriteTexture(wanted, pixelArt);
                     region = TextureRegion.of(texture);
                 } catch (RuntimeException e) {
                     System.err.println("[Sprite2D] Could not load " + wanted + ": " + e.getMessage());

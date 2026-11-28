@@ -70,7 +70,7 @@ final class AddComponentPopup {
             if (ui.hover(row)) {
                 ui.gui.rounded(row, 3f, Theme.ACCENT_DIM);
             }
-            (entry.script() ? Icon.SCRIPT : Icon.GEAR).draw(ui.gui, row.x() + 8f, row.centerY() - 7f, 14f,
+            (entry.script() ? Icon.SCRIPT : Icon.GEAR).drawInRow(ui, row.x() + 8f, row,
                     entry.script() ? AssetKind.SCRIPT.tint() : Theme.TEXT_MUTED);
             ui.textIn(ComponentFields.label(entry.name()), row, row.x() + 30f, Theme.TEXT);
             if (ui.clicked("addComponent:" + entry.type().getName(), row)) {

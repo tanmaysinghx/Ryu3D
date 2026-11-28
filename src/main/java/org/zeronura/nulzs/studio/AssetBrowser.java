@@ -3,6 +3,7 @@ package org.zeronura.nulzs.studio;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.stb.STBImage;
 import org.lwjgl.system.MemoryStack;
+import org.zeronura.nulzs.core.Assets;
 import org.zeronura.nulzs.graphics2d.Color;
 import org.zeronura.nulzs.input.Key;
 import org.zeronura.nulzs.render.Texture;
@@ -74,6 +75,7 @@ final class AssetBrowser {
     private static final class Picture {
         volatile Texture texture;
         volatile boolean failed;
+        boolean pixelArt;
         int width;
         int height;
     }
@@ -112,6 +114,7 @@ final class AssetBrowser {
     void refresh() {
         listings.clear();
         searched = null;
+        studio.engine().assets().refreshTextureReferences();
     }
 
     // --- Drawing ----------------------------------------------------------------------------------------------
@@ -160,7 +163,7 @@ final class AssetBrowser {
             if (hasChildren) {
                 Rect arrow = new Rect(x, r.y(), 16f, r.height());
                 boolean open = expanded.contains(folder);
-                (open ? Icon.CHEVRON_DOWN : Icon.CHEVRON_RIGHT).draw(ui.gui, x + 1f, r.centerY() - 6f, 12f, Theme.TEXT_MUTED);
+                (open ? Icon.CHEVRON_DOWN : Icon.CHEVRON_RIGHT).drawCentered(ui, arrow, Theme.SMALL_ICON_SIZE, Theme.TEXT_MUTED);
                 if (ui.pressed(arrow)) {
                     if (open) {
                         expanded.remove(folder);
@@ -174,7 +177,7 @@ final class AssetBrowser {
             boolean root = roots.contains(folder);
             Icon icon = root && folder.equals(studio.scriptsRoot()) ? Icon.SCRIPT
                     : expanded.contains(folder) ? Icon.FOLDER_OPEN : Icon.FOLDER;
-            icon.draw(ui.gui, x, r.centerY() - 8f, 16f, root ? Theme.TEXT_MUTED : AssetKind.FOLDER.tint());
+            icon.drawInRow(ui, x, r, root ? Theme.MENU_ICON : AssetKind.FOLDER.tint());
             ui.textIn(ui.fit(name, r.x() + r.width() - x - 26f), r, x + 22f, root ? Theme.TEXT_BRIGHT : Theme.TEXT);
             if (ui.pressed(r)) {
                 navigate(folder);
@@ -246,12 +249,13 @@ final class AssetBrowser {
             }
             x += w;
             if (i < trail.size() - 1) {
-                Icon.CHEVRON_RIGHT.draw(ui.gui, x, bar.centerY() - 5f, 10f, Theme.TEXT_DISABLED);
+                Icon.CHEVRON_RIGHT.draw(ui, x, bar.centerY() - 5f, 10f, Theme.TEXT_DISABLED);
                 x += 12f;
             }
         }
-        Rect tiles = new Rect(bar.x() + bar.width() - searchWidth - 62f, bar.y() + 4f, 24f, 22f);
-        Rect list = new Rect(bar.x() + bar.width() - searchWidth - 34f, bar.y() + 4f, 24f, 22f);
+        float side = Theme.CONTROL_SIZE;
+        Rect list = new Rect(bar.x() + bar.width() - searchWidth - 36f, bar.centerY() - side * 0.5f, side, side);
+        Rect tiles = new Rect(list.x() - side - 2f, list.y(), side, side);
         if (ui.iconButton("assetTiles", Icon.TILES, tiles, "Show as tiles", !listView)) {
             listView = false;
         }
@@ -308,7 +312,7 @@ final class AssetBrowser {
                 Checker.draw(ui.gui, fitted);
                 ui.gui.image(thumb, fitted, Color.WHITE);
             } else {
-                drawKind(ui, kind, picture, AssetKind.extension(path));
+                drawKind(ui, kind, picture);
             }
             String name = displayName(path);
             ui.gui.pushClip(tile);
@@ -323,21 +327,12 @@ final class AssetBrowser {
         emptySpace(ui, body, entries.size(), columns, tileHeight + gap, scroll);
     }
 
-    private static void drawKind(Ui ui, AssetKind kind, Rect picture, String extension) {
-        float s = picture.width() * 0.62f;
-        if (kind == AssetKind.FOLDER) {
-            Icon.FOLDER.draw(ui.gui, picture.centerX() - s * 0.6f, picture.centerY() - s * 0.6f, s * 1.2f, kind.tint());
-            return;
-        }
-        Rect card = new Rect(picture.centerX() - s * 0.5f, picture.y() + 2f, s, picture.height() - 4f);
-        ui.gui.rounded(card, 5f, kind.tint().scaled(0.3f).withAlpha(1f), kind.tint().scaled(0.2f).withAlpha(1f));
-        ui.gui.roundedOutline(card, 5f, 1f, kind.tint().scaled(0.6f));
-        float icon = s * 0.5f;
-        kind.icon().draw(ui.gui, card.centerX() - icon * 0.5f, card.y() + card.height() * 0.16f, icon, kind.tint());
-        if (!extension.isEmpty()) {
-            String tag = ui.fit(extension.toUpperCase(java.util.Locale.ROOT), card.width() - 6f, 1.2f);
-            ui.textCentered(tag, new Rect(card.x(), card.y() + card.height() - 18f, card.width(), 14f), 1.2f, kind.tint());
-        }
+    private static void drawKind(Ui ui, AssetKind kind, Rect picture) {
+        float side = 52f;
+        Rect tile = new Rect(picture.centerX() - side * 0.5f, picture.centerY() - side * 0.5f, side, side);
+        ui.gui.rounded(tile, 6f, Theme.FIELD);
+        ui.gui.roundedOutline(tile, 6f, 1f, Theme.FIELD_BORDER);
+        kind.icon().drawCentered(ui, tile, 32f, kind.tint());
     }
 
     private void drawList(Ui ui, Rect body, List<Path> entries) {
@@ -358,7 +353,7 @@ final class AssetBrowser {
             } else if (i % 2 == 1) {
                 ui.fill(row, Theme.PANEL_ALT.withAlpha(0.5f));
             }
-            kind.icon().draw(ui.gui, row.x() + 10f, row.centerY() - 8f, 16f, kind.tint());
+            kind.icon().drawInRow(ui, row.x() + 10f, row, kind.tint());
             ui.textIn(ui.fit(displayName(path), row.width() * 0.55f), row, row.x() + 34f, Theme.TEXT);
             ui.textIn(kind.label(), row, row.x() + row.width() * 0.62f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
             if (kind != AssetKind.FOLDER) {
@@ -435,7 +430,7 @@ final class AssetBrowser {
 
     private List<Menu.Item> fileMenu(Path path, AssetKind kind) {
         List<Menu.Item> items = new ArrayList<>();
-        items.add(new Menu.Command(kind == AssetKind.FOLDER ? "Open Folder" : "Open", () -> {
+        items.add(new Menu.Command(kind == AssetKind.FOLDER ? Icon.FOLDER_OPEN : kind.icon(), kind == AssetKind.FOLDER ? "Open Folder" : "Open", () -> {
             if (kind == AssetKind.FOLDER) {
                 navigate(path);
             } else {
@@ -443,17 +438,17 @@ final class AssetBrowser {
             }
         }));
         if (kind.editable() && kind != AssetKind.SCRIPT) {
-            items.add(new Menu.Command("Open as Text", () -> studio.openCode(path, 1)));
+            items.add(new Menu.Command(Icon.TEXT, "Open as Text", () -> studio.openCode(path, 1)));
         }
-        items.add(new Menu.Command("Show in File Manager", () -> studio.revealInFileManager(path)));
-        items.add(new Menu.Command("Copy Path", () -> {
+        items.add(new Menu.Command(Icon.FOLDER_OPEN, "Show in File Manager", () -> studio.revealInFileManager(path)));
+        items.add(new Menu.Command(Icon.COPY, "Copy Path", () -> {
             String relative = studio.assetPath(path);
             studio.ui.input.setClipboard(relative != null ? relative : path.toAbsolutePath().toString());
             studio.status("Copied " + (relative != null ? relative : path), false);
         }));
         items.add(Menu.SEPARATOR);
-        items.add(new Menu.Command("Rename...", () -> studio.renameFileDialog(path)).enabledWhen(() -> !roots.contains(path)));
-        items.add(new Menu.Command("Delete...", () -> studio.deleteFileDialog(path)).enabledWhen(() -> !roots.contains(path)));
+        items.add(new Menu.Command(Icon.PENCIL, "Rename...", () -> studio.renameFileDialog(path)).enabledWhen(() -> !roots.contains(path)));
+        items.add(new Menu.Command(Icon.TRASH, "Delete...", () -> studio.deleteFileDialog(path)).enabledWhen(() -> !roots.contains(path)));
         items.add(Menu.SEPARATOR);
         items.addAll(folderMenu(kind == AssetKind.FOLDER ? path : current));
         return items;
@@ -461,12 +456,12 @@ final class AssetBrowser {
 
     List<Menu.Item> folderMenu(Path folder) {
         List<Menu.Item> items = new ArrayList<>();
-        items.add(new Menu.Command("New Folder...", () -> studio.newFolderDialog(folder)));
-        items.add(new Menu.Command("New Script...", () -> studio.newScriptDialog("NewScript", null)));
-        items.add(new Menu.Command("New Scene...", () -> studio.newSceneDialog(folder)));
+        items.add(new Menu.Command(Icon.FOLDER, "New Folder...", () -> studio.newFolderDialog(folder)));
+        items.add(new Menu.Command(Icon.SCRIPT, "New Script...", () -> studio.newScriptDialog("NewScript", null)));
+        items.add(new Menu.Command(Icon.SCENE, "New Scene...", () -> studio.newSceneDialog(folder)));
         items.add(Menu.SEPARATOR);
-        items.add(new Menu.Command("Refresh", this::refresh));
-        items.add(new Menu.Command("Show Folder in File Manager", () -> studio.revealInFileManager(folder)));
+        items.add(new Menu.Command(Icon.REFRESH, "Refresh", this::refresh));
+        items.add(new Menu.Command(Icon.FOLDER_OPEN, "Show Folder in File Manager", () -> studio.revealInFileManager(folder)));
         return items;
     }
 
@@ -500,6 +495,7 @@ final class AssetBrowser {
             try (Stream<Path> list = Files.list(folder)) {
                 list.filter(p -> !p.getFileName().toString().startsWith("."))
                         .filter(p -> !p.getFileName().toString().endsWith(".saving"))
+                        .filter(p -> !Assets.isTextureMetadata(p))
                         .forEach(entries::add);
             } catch (IOException ignored) {
                 // shown empty
@@ -526,7 +522,8 @@ final class AssetBrowser {
         }
         try (Stream<Path> walk = Files.walk(root)) {
             for (Path p : (Iterable<Path>) walk::iterator) {
-                if (!p.equals(root) && p.getFileName().toString().toLowerCase(Locale.ROOT).contains(needle)) {
+                if (!p.equals(root) && !Assets.isTextureMetadata(p)
+                        && p.getFileName().toString().toLowerCase(Locale.ROOT).contains(needle)) {
                     found.add(p);
                     if (found.size() >= 1000) {
                         break;
@@ -576,8 +573,16 @@ final class AssetBrowser {
     }
 
     /** A bigger picture of an image, for the Inspector. */
-    Texture preview(Path file) {
-        return picture(file, PREVIEW_SIDE);
+    Texture preview(Path file, boolean pixelArt) {
+        Texture texture = picture(file, PREVIEW_SIDE);
+        if (texture != null) {
+            Picture preview = pictures.get(PREVIEW_SIDE + ":" + file);
+            if (preview.pixelArt != pixelArt) {
+                texture.setNearestFiltering(pixelArt);
+                preview.pixelArt = pixelArt;
+            }
+        }
+        return texture;
     }
 
     /** An image's size in pixels, once its picture has been made; null before. */

@@ -40,7 +40,12 @@ final class ConsoleLog {
             }
         }
         if (lines.size() > MAX_LINES) {
-            lines.subList(0, lines.size() - MAX_LINES).clear();
+            List<Line> evicted = lines.subList(0, lines.size() - MAX_LINES);
+            for (Line line : evicted) {
+                if (line.level() == Level.WARNING) warnings--;
+                if (line.level() == Level.ERROR) errors--;
+            }
+            evicted.clear();
         }
     }
 

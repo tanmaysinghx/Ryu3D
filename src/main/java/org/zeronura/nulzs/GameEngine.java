@@ -90,7 +90,7 @@ public final class GameEngine {
             if (project.isPresent()) {
                 Engine engine = new Engine(Studio.configFor(project.get()));
                 engine.setLauncher(new ProjectHub(root, hubConfig, null), hubConfig);
-                engine.run(new Studio(project.get()));
+                engine.run(new Studio(project.get()), "Opening " + project.get().name());
                 return;
             }
             if (openEditor && editing != null) {
@@ -122,7 +122,7 @@ public final class GameEngine {
             }
         }
 
-        new Engine(hubConfig).run(new ProjectHub(root, hubConfig, problem));
+        new Engine(hubConfig).run(new ProjectHub(root, hubConfig, problem), "Opening Project Hub");
     }
 
     /**

@@ -398,7 +398,7 @@ final class GeometryPanel extends NodeEditorPanel {
             Menu.open(ui, "geometryInputType", addInput.x(), addInput.y() + addInput.height() + 2f, () -> {
                 List<Menu.Item> items = new ArrayList<>();
                 for (String type : NodeGraph.INTERFACE_TYPES) {
-                    items.add(new Menu.Command(typeLabel(type), () -> graph.addInput(typeLabel(type), type)));
+                    items.add(new Menu.Command(Icon.PLUS, typeLabel(type), () -> graph.addInput(typeLabel(type), type)));
                 }
                 return items;
             });
