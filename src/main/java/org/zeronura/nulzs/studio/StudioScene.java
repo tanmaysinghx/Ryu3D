@@ -7,6 +7,7 @@ import org.zeronura.nulzs.core.AppUpdater;
 import org.zeronura.nulzs.core.Engine;
 import org.zeronura.nulzs.core.EngineVersion;
 import org.zeronura.nulzs.core.Branding;
+import org.zeronura.nulzs.core.TermsAgreement;
 import org.zeronura.nulzs.core.UpdateChecker;
 import org.zeronura.nulzs.render.Texture;
 import org.zeronura.nulzs.data.Json;
@@ -356,6 +357,14 @@ final class StudioScene extends Scene {
         prefs.lastProject = project.name();
         prefs.save();
         openStartingScene();
+        if (!TermsAgreement.isAccepted()) {
+            showTermsDialog(() -> checkUpdatesOnStart());
+        } else {
+            checkUpdatesOnStart();
+        }
+    }
+
+    private void checkUpdatesOnStart() {
         if (UpdateChecker.isAutoCheckEnabled()) {
             UpdateChecker.checkAsync(false, result -> mainThread.add(() -> {
                 if (result.updateAvailable() != null) {
@@ -1373,6 +1382,7 @@ final class StudioScene extends Scene {
                 new Menu.Command(Icon.TEXT, "Engine README", () -> openCode(engineRoot.resolve("README.md"), 1)),
                 Menu.SEPARATOR,
                 new Menu.Command(Icon.REFRESH, "Check for Updates...", this::checkForUpdatesNow),
+                new Menu.Command(Icon.TEXT, "License & Terms", () -> showTermsDialog(null)),
                 new Menu.Command(Icon.INFO, "About Ryu3D", this::showAbout));
         topMenus = List.of(
                 new TopMenu("File", Icon.FILE, fileMenu),
@@ -3850,21 +3860,70 @@ final class StudioScene extends Scene {
         }));
     }
 
+    private void showTermsDialog(Runnable onAccepted) {
+        boolean required = !TermsAgreement.isAccepted();
+        dialog(new Dialog("Ryu3D License & Terms Agreement", 620f, 500f) {
+            @Override
+            void body(Ui ui, Rect content) {
+                Rect box = new Rect(content.x(), content.y(), content.width(), content.height() - 44f);
+                ui.gui.rounded(box, 5f, Theme.FIELD);
+                ui.gui.roundedOutline(box, 5f, 1f, Theme.FIELD_BORDER);
+                drawReleaseNotes(ui, box, TermsAgreement.TEXT);
+                if (required) {
+                    int pressed = buttons(ui, content, List.of("Decline & Quit", "I Accept"), 1);
+                    if (pressed == 0) {
+                        close();
+                        quitting = true;
+                    } else if (pressed == 1) {
+                        TermsAgreement.accept();
+                        close();
+                        if (onAccepted != null) onAccepted.run();
+                    }
+                } else {
+                    if (buttons(ui, content, List.of("Close"), 0) == 0) {
+                        close();
+                    }
+                }
+            }
+
+            @Override
+            void cancel() {
+                if (required) {
+                    close();
+                    quitting = true;
+                } else {
+                    close();
+                }
+            }
+        });
+    }
+
     private void showUpdateDialog(UpdateChecker.ReleaseInfo release) {
         updater.reset();
-        dialog(new Dialog("Software Update", 620f, 520f) {
+        dialog(new Dialog("Software Update", 620f, 560f) {
+            private boolean viewingTerms;
+            private boolean termsChecked = TermsAgreement.isAccepted();
+            private boolean termsWarning;
+
             @Override
             void body(Ui ui, Rect content) {
                 ui.heading("Ryu3D " + release.tag() + " is available", content.x(), content.y(), Theme.TEXT_BRIGHT);
                 ui.text("Current version: v" + EngineVersion.current() + "   ->   New version: " + release.tag(),
                         content.x(), content.y() + 26f, Theme.SMALL_SCALE, Theme.ACCENT);
 
-                float footerReserve = updater.busy() || updater.state() == AppUpdater.State.FAILED ? 102f : 44f;
-                Rect notesBox = new Rect(content.x(), content.y() + 50f, content.width(),
-                        Math.max(120f, content.height() - 50f - footerReserve));
+                if (ui.flatButton("updTabNotes", "Release Notes", new Rect(content.x(), content.y() + 48f, 120f, 24f), !viewingTerms)) {
+                    viewingTerms = false;
+                }
+                if (ui.flatButton("updTabTerms", "Terms & License", new Rect(content.x() + 126f, content.y() + 48f, 136f, 24f), viewingTerms)) {
+                    viewingTerms = true;
+                }
+
+                float footerReserve = updater.busy() || updater.state() == AppUpdater.State.FAILED ? 106f : 74f;
+                Rect notesBox = new Rect(content.x(), content.y() + 78f, content.width(),
+                        Math.max(120f, content.height() - 78f - footerReserve));
                 ui.gui.rounded(notesBox, 5f, Theme.FIELD);
                 ui.gui.roundedOutline(notesBox, 5f, 1f, Theme.FIELD_BORDER);
-                drawReleaseNotes(ui, notesBox, release.notes());
+                drawReleaseNotes(ui, notesBox, viewingTerms ? TermsAgreement.TEXT : release.notes());
 
                 if (updater.busy() || updater.state() == AppUpdater.State.FAILED) {
                     float barY = notesBox.y() + notesBox.height() + 12f;
@@ -3888,6 +3947,12 @@ final class StudioScene extends Scene {
                         ui.gui.rounded(new Rect(bar.x(), bar.y(), bar.width() * updater.progress(), bar.height()),
                                 5f, Theme.ACCENT);
                     }
+                } else {
+                    float checkY = notesBox.y() + notesBox.height() + 10f;
+                    termsChecked = ui.checkbox("updAcceptTerms", new Rect(content.x(), checkY, 340f, 22f), termsChecked);
+                    if (termsChecked) termsWarning = false;
+                    ui.textIn("I agree to the Ryu3D License & Update Terms", new Rect(content.x(), checkY, 340f, 22f),
+                            content.x() + 24f, Theme.SMALL_SCALE, termsWarning ? Theme.ERROR : Theme.TEXT);
                 }
 
                 if (updater.busy()) {
@@ -3911,8 +3976,13 @@ final class StudioScene extends Scene {
                     } else if (pressed == 1) {
                         close();
                     } else if (pressed == 2) {
-                        updater.start(release, List.of("editor", project.name()),
-                                () -> mainThread.add(() -> quitting = true));
+                        if (!termsChecked) {
+                            termsWarning = true;
+                        } else {
+                            TermsAgreement.accept();
+                            updater.start(release, List.of("editor", project.name()),
+                                    () -> mainThread.add(() -> quitting = true));
+                        }
                     }
                 }
             }

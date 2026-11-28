@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UpdateCheckerTest {
@@ -71,5 +72,13 @@ class UpdateCheckerTest {
         UpdateChecker.skipVersion(prefs, "v0.2.0");
         assertEquals("0.2.0", UpdateChecker.skippedVersion(prefs));
         assertTrue(UpdateChecker.isAutoCheckEnabled(prefs));
+    }
+
+    @Test
+    void persistsTermsAgreement(@TempDir Path dir) {
+        Path prefs = dir.resolve("update.properties");
+        assertFalse(TermsAgreement.isAccepted(prefs));
+        TermsAgreement.accept(prefs);
+        assertTrue(TermsAgreement.isAccepted(prefs));
     }
 }

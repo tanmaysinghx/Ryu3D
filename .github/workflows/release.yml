@@ -84,7 +84,9 @@ jobs:
 
           cp "dist/ryu3d-${VERSION}.jar" "dist/bundle/ryu3d-${VERSION}/"
           cp "dist/ryu3d-${VERSION}-sources.jar" "dist/bundle/ryu3d-${VERSION}/"
-          cp pom.xml engine README.md "dist/bundle/ryu3d-${VERSION}/"
+          cp pom.xml engine README.md LICENSE install.sh "dist/bundle/ryu3d-${VERSION}/"
+          cp install.sh "dist/bundle/ryu3d-${VERSION}/Install Ryu3D.command"
+          chmod +x "dist/bundle/ryu3d-${VERSION}/engine" "dist/bundle/ryu3d-${VERSION}/install.sh" "dist/bundle/ryu3d-${VERSION}/Install Ryu3D.command"
           cp -R assets "dist/bundle/ryu3d-${VERSION}/assets"
 
           (cd dist/bundle && zip -rq "../ryu3d-${VERSION}-sdk.zip" "ryu3d-${VERSION}")
