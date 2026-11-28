@@ -59,7 +59,17 @@ final class ViewportPanel {
     private boolean rendered;
 
     // Pointer state
-    private int cameraButton = -1;
+    private enum CameraDrag {
+        LOOK(MouseButton.RIGHT), PAN(MouseButton.MIDDLE), ORBIT(MouseButton.LEFT), HAND_PAN(MouseButton.LEFT);
+
+        final int button;
+
+        CameraDrag(int button) {
+            this.button = button;
+        }
+    }
+
+    private CameraDrag cameraDrag;
     private boolean leftDown;
     private float pressX;
     private float pressY;
@@ -358,8 +368,8 @@ final class ViewportPanel {
         }
         boolean editable = !studio.playing() || studio.paused();
         boolean toolHasPointer = false;
-        if (editable) {
-            boolean free = hover && cameraButton < 0 && !boxSelect && !ui.dragging() && !gizmo.dragging();
+        if (editable && !studio.handMode()) {
+            boolean free = hover && cameraDrag == null && !boxSelect && !ui.dragging() && !gizmo.dragging();
             for (SceneTool tool : studio.sceneTools()) {
                 if (tool.twoD() == twoD && tool.viewport(ui, view, content, free && !toolHasPointer)) {
                     toolHasPointer = true;
@@ -367,8 +377,8 @@ final class ViewportPanel {
             }
         }
         boolean gizmoHasPointer = false;
-        if (showGizmos && editable && !studio.selectionMode() && studio.drawingTool() == null) {
-            boolean free = hover && cameraButton < 0 && !boxSelect && !ui.dragging() && !toolHasPointer;
+        if (showGizmos && editable && studio.transformMode() && studio.drawingTool() == null) {
+            boolean free = hover && cameraDrag == null && !boxSelect && !ui.dragging() && !toolHasPointer;
             gizmoHasPointer = gizmo.update(ui, view, doc, studio.tool(), studio.prefs.localSpace, studio.snapping(),
                     studio.prefs.moveSnap, studio.prefs.rotateSnap, studio.prefs.scaleSnap, free);
         }
@@ -377,7 +387,7 @@ final class ViewportPanel {
         } else {
             leftDown = false;
         }
-        hover(ui, doc, hover && editable && !twoD && !toolHasPointer && !gizmoHasPointer && cameraButton < 0
+        hover(ui, doc, hover && editable && !studio.handMode() && !twoD && !toolHasPointer && !gizmoHasPointer && cameraDrag == null
                 && !boxSelect && !ui.dragging() && studio.drawingTool() == null);
         if (doc.mapPick() != null && studio.focus() == StudioScene.Focus.VIEWPORT && !ui.typing() && !gizmo.dragging()
                 && studio.drawingTool() == null && ui.input.isKeyPressed(Key.ESCAPE) && !ui.input.isCursorCaptured()) {
@@ -400,7 +410,7 @@ final class ViewportPanel {
         ui.gui.popClip();
         overlayText(ui, doc, content);
         if (compass != null) {
-            axisCompass(ui, compass, overCompass && cameraButton < 0 && !leftDown && !gizmo.dragging() && !ui.dragging());
+            axisCompass(ui, compass, overCompass && cameraDrag == null && !leftDown && !gizmo.dragging() && !ui.dragging());
         }
     }
 
@@ -581,27 +591,35 @@ final class ViewportPanel {
         float mx = ui.mouseX();
         float my = ui.mouseY();
         boolean playingLive = studio.playing() && !studio.paused();
-        // Camera: right drag looks (or pans in 2D), middle drag pans, Alt + left drag orbits.
-        if (cameraButton < 0 && hover && !playingLive) {
+        boolean hand = studio.handMode();
+        if (hand && hover && !ui.dragging()) {
+            ui.cursor(Window.CursorShape.HAND);
+        }
+        // The press fixes the gesture until release, even when Alt changes mid-drag.
+        if (cameraDrag == null && hover && !playingLive) {
             if (ui.input.isMousePressed(MouseButton.RIGHT)) {
-                cameraButton = MouseButton.RIGHT;
+                cameraDrag = CameraDrag.LOOK;
                 rightTravelled = false;
                 pressX = mx;
                 pressY = my;
             } else if (ui.input.isMousePressed(MouseButton.MIDDLE)) {
-                cameraButton = MouseButton.MIDDLE;
-            } else if (ui.input.isMousePressed(MouseButton.LEFT) && ui.input.altDown() && !twoD) {
-                cameraButton = MouseButton.LEFT;
+                cameraDrag = CameraDrag.PAN;
+            } else if (selectable && !ui.dragging() && ui.input.isMousePressed(MouseButton.LEFT)) {
+                if (ui.input.altDown() && !twoD) {
+                    cameraDrag = CameraDrag.ORBIT;
+                } else if (hand) {
+                    cameraDrag = CameraDrag.HAND_PAN;
+                }
             }
         }
-        if (cameraButton >= 0) {
+        if (cameraDrag != null) {
             float dx = ui.input.mouseDeltaX() / ui.gui.scale();
             float dy = ui.input.mouseDeltaY() / ui.gui.scale();
-            if (!ui.input.isMouseDown(cameraButton)) {
-                if (cameraButton == MouseButton.RIGHT && !rightTravelled && hover) {
+            if (!ui.input.isMouseDown(cameraDrag.button)) {
+                if (cameraDrag == CameraDrag.LOOK && !rightTravelled && hover) {
                     contextMenu(ui, doc, mx, my);
                 }
-                cameraButton = -1;
+                cameraDrag = null;
             } else {
                 if (Math.abs(mx - pressX) + Math.abs(my - pressY) > 4f) {
                     rightTravelled = true;
@@ -610,29 +628,29 @@ final class ViewportPanel {
                 if (twoD) {
                     float perUnit = ui.gui.scale() / camera2D.effectiveZoom();
                     camera2D.position.add(-dx * perUnit, dy * perUnit);
-                } else if (cameraButton == MouseButton.RIGHT) {
+                } else if (cameraDrag == CameraDrag.LOOK) {
                     camera3D.look(dx, dy);
                     fly(ui);
-                } else if (cameraButton == MouseButton.MIDDLE) {
+                } else if (cameraDrag == CameraDrag.PAN || cameraDrag == CameraDrag.HAND_PAN) {
                     camera3D.pan(dx, dy, content.height());
                 } else {
                     camera3D.orbit(dx, dy);
                 }
             }
         }
-        if (hover && !playingLive && cameraButton != MouseButton.RIGHT && ui.takeScroll(content)) {
+        if (hover && !playingLive && cameraDrag != CameraDrag.LOOK && ui.takeScroll(content)) {
             float notches = ui.input.scroll();
             if (twoD) {
                 zoom2D(mx, my, notches);
             } else {
                 camera3D.zoom(notches);
             }
-        } else if (cameraButton == MouseButton.RIGHT && ui.input.scroll() != 0f) {
+        } else if (cameraDrag == CameraDrag.LOOK && ui.input.scroll() != 0f) {
             studio.prefs.cameraSpeed = Math.clamp(studio.prefs.cameraSpeed * (float) Math.pow(1.2, ui.input.scroll()), 0.5f, 500f);
         }
 
         // Selecting: click picks, a drag draws a box.
-        if (selectable && cameraButton < 0 && hover && ui.input.isMousePressed(MouseButton.LEFT) && !ui.input.altDown()) {
+        if (!hand && selectable && cameraDrag == null && hover && ui.input.isMousePressed(MouseButton.LEFT) && !ui.input.altDown()) {
             leftDown = true;
             pressX = mx;
             pressY = my;
@@ -694,7 +712,7 @@ final class ViewportPanel {
 
     /** Whether the right button is held to fly, so W, E, R and Q are the camera's and not the tools'. */
     boolean flying() {
-        return cameraButton == MouseButton.RIGHT && !twoD;
+        return cameraDrag == CameraDrag.LOOK && !twoD;
     }
 
     private void zoom2D(float mx, float my, float notches) {

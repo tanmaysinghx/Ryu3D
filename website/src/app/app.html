@@ -1,0 +1,32 @@
+<a class="skip" href="#main" (click)="skipToContent($event, content)"
+  >Skip to content</a
+>
+<header id="top">
+  <nav class="shell" aria-label="Main navigation">
+    <a class="wordmark" routerLink="/" fragment="top"
+      ><img src="assets/dragon.png" width="42" height="42" alt="" />Ryu3D</a
+    >
+    <div class="nav-links">
+      <a routerLink="/" fragment="studio">Studio tour</a
+      ><a routerLink="/" fragment="features">Features</a>
+      <a class="docs" routerLink="/docs" routerLinkActive="current">Docs</a>
+    </div>
+    <a class="repo" [href]="repo"
+      ><svg aria-hidden="true"><use href="assets/icons.svg#git" /></svg
+      >GitHub</a
+    >
+  </nav>
+</header>
+<main id="main" #content tabindex="-1"><router-outlet /></main>
+<footer>
+  <div class="shell">
+    <a class="wordmark" routerLink="/" fragment="top"
+      ><img src="assets/dragon.png" width="32" height="32" alt="" />Ryu3D</a
+    >
+    <a routerLink="/docs"
+      ><svg aria-hidden="true"><use href="assets/icons.svg#book" /></svg
+      >Developer guide</a
+    >
+    <a [href]="repo + '/blob/main/LICENSE'">License</a>
+  </div>
+</footer>

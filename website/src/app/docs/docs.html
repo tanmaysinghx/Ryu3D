@@ -1,0 +1,365 @@
+<div class="shell manual">
+  <aside class="contents">
+    <div class="manual-label">
+      <svg aria-hidden="true"><use href="assets/icons.svg#book" /></svg>Studio
+      manual
+    </div>
+    <label class="mobile-chapters"
+      >Chapter
+      <select #chapter (change)="openGuide(chapter.value)">
+        @for (group of groups; track group) {
+          <optgroup [label]="group">
+            @for (page of guides; track page.slug) {
+              @if (page.group === group) {
+                <option
+                  [value]="page.slug"
+                  [selected]="page.slug === guide().slug"
+                >
+                  {{ page.label }}
+                </option>
+              }
+            }
+          </optgroup>
+        }
+      </select>
+    </label>
+    <nav aria-label="Documentation chapters">
+      @for (group of groups; track group) {
+        <div class="chapter-group">
+          <p>{{ group }}</p>
+          @for (page of guides; track page.slug) {
+            @if (page.group === group) {
+              <a
+                [routerLink]="['/docs', page.slug]"
+                [attr.aria-current]="page.slug === guide().slug ? 'page' : null"
+                >{{ page.label }}</a
+              >
+            }
+          }
+        </div>
+      }
+    </nav>
+  </aside>
+  <article class="chapter">
+    <p class="kicker">Documentation <span>/</span> {{ guide().group }}</p>
+    <h1>{{ guide().title }}</h1>
+    <p class="summary">{{ guide().intro }}</p>
+
+    @switch (guide().slug) {
+      @case ("installation") {
+        <h2>Download the desktop app</h2>
+        <p>
+          Studio needs a graphics driver with OpenGL 3.3 support. Native
+          installers include the Java runtime for opening the editor. The button
+          checks the current release for a package for this computer.
+        </p>
+        <ryu-download />
+        <h2>Install your package</h2>
+        <dl class="packages">
+          <div>
+            <dt>macOS · DMG</dt>
+            <dd>
+              Open the disk image, drag Ryu3D into Applications, then launch
+              Ryu3D from Applications.
+            </dd>
+          </div>
+          <div>
+            <dt>Windows · EXE</dt>
+            <dd>
+              Open the downloaded installer, choose the installation folder,
+              then launch Ryu3D from the Start menu.
+            </dd>
+          </div>
+          <div>
+            <dt>Debian or Ubuntu · DEB</dt>
+            <dd>
+              Open the downloaded package in your system’s software installer,
+              choose Install, then launch Ryu3D from the applications menu.
+            </dd>
+          </div>
+        </dl>
+        <h2>First launch</h2>
+        <p>
+          Review the terms shown on first launch. Choose
+          <strong>I Accept</strong> to continue to the Project Hub. In a
+          packaged app, projects live in <code>Ryu3D/projects</code> inside your
+          user home folder. Keep that folder when updating Studio.
+        </p>
+        <details>
+          <summary>Using the macOS SDK ZIP</summary>
+          <p>
+            Install JDK 25 and Apache Maven. Check
+            <code>java -version</code> and <code>mvn -version</code> in
+            Terminal. Both should report Java 25. Extract the SDK to a writable
+            folder, open Terminal in the directory containing
+            <code>pom.xml</code>, and run these commands to launch the included
+            engine JAR.
+          </p>
+          <pre><code>mvn -q dependency:build-classpath -Dmdep.outputFile=classpath.txt
+java -XstartOnFirstThread --enable-native-access=ALL-UNNAMED \
+  -cp "./*:$(cat classpath.txt)" org.zeronura.nulzs.GameEngine --hub</code></pre>
+          <p>
+            Keep the extracted folder. Your SDK projects are saved in its
+            <code>projects/</code> directory. Run the Java command again from
+            the same folder to reopen the Hub.
+          </p>
+        </details>
+        <details>
+          <summary>Running from a source checkout</summary>
+          <p>
+            With Git, JDK 25 and Maven installed, run the following in a macOS
+            or Linux shell. The launcher builds the engine and opens the Project
+            Hub.
+          </p>
+          <pre><code>git clone https://github.com/tanmaysinghx/Ryu3D.git
+cd Ryu3D
+./engine hub</code></pre>
+          <p>
+            After creating the tutorial project in the Hub, use
+            <code>./engine editor LanternGarden</code> from this checkout to
+            reopen it directly.
+          </p>
+        </details>
+      }
+      @case ("first-project") {
+        <h2>Create LanternGarden</h2>
+        <ol>
+          <li>
+            Open the Project Hub. Under <strong>New project</strong>, enter
+            <code>LanternGarden</code> and choose
+            <strong>Create project</strong>. Names start with a capital letter
+            and contain only letters and digits.
+          </li>
+          <li>
+            Find <strong>LanternGarden</strong> in the project list and choose
+            <strong>Edit</strong>. Studio opens <code>Main.scene</code> with
+            <strong>Main Camera</strong>, <strong>Ground</strong>, and
+            <strong>Cube</strong> in the Hierarchy.
+          </li>
+        </ol>
+        <figure>
+          <a href="assets/guide-hub.webp"
+            ><img
+              src="assets/guide-hub.webp"
+              width="1740"
+              height="1140"
+              alt="LanternGarden in the Project Hub with its Edit button and New project panel."
+          /></a>
+          <figcaption>
+            Choose Edit on the project row to open Studio.
+          </figcaption>
+        </figure>
+        <h2>Make a visible change</h2>
+        <ol>
+          <li>
+            Select <strong>Cube</strong> in the Hierarchy. Press
+            <kbd>Ctrl</kbd> + <kbd>D</kbd> to duplicate it, then
+            <kbd>F2</kbd> to name the copy <code>Lantern</code>.
+          </li>
+          <li>
+            In the Inspector, expand <strong>Transform</strong>. Set the copy’s
+            <strong>Position X</strong> to <code>2</code> and confirm the value.
+            You should see two cubes side by side.
+          </li>
+          <li>
+            Choose <strong>Save</strong> on the toolbar. The edited scene is
+            stored in the project’s <code>assets/scenes/Main.scene</code>.
+          </li>
+        </ol>
+        <h2>Play and reopen</h2>
+        <p>
+          Choose <strong>Play</strong> in the center of the toolbar. The
+          viewport switches to the game camera. Choose <strong>Stop</strong> to
+          return to the saved arrangement. Open
+          <strong>File → Open Scene</strong>, choose <strong>Main</strong>, and
+          check that <strong>Lantern</strong> is still in the Hierarchy.
+        </p>
+      }
+      @case ("scene-editing") {
+        <h2>Find and frame an entity</h2>
+        <p>
+          Click an entity in the Hierarchy or Scene viewport, then press
+          <kbd>F</kbd> with the scene focused. The editor camera frames the
+          selection. Hold <kbd>Alt</kbd> and drag with the left mouse button to
+          orbit, middle-drag to pan, and scroll to zoom. Click an end of the XYZ
+          compass to snap to that axis.
+        </p>
+        <figure>
+          <a href="assets/guide-editor.webp"
+            ><img
+              src="assets/guide-editor.webp"
+              width="1740"
+              height="1140"
+              loading="lazy"
+              alt="Starter scene showing the cube and floor, the right-hand Hierarchy and Inspector, and the Project tray below."
+          /></a>
+          <figcaption>
+            The scene viewport, Hierarchy, Inspector and Project tray in a new
+            project.
+          </figcaption>
+        </figure>
+        <h2>Position objects precisely</h2>
+        <p>
+          Choose Move (<kbd>W</kbd>), Rotate (<kbd>E</kbd>), or Scale
+          (<kbd>R</kbd>) from the left tool shelf. Drag a colored handle to
+          change one axis. Hold <kbd>Ctrl</kbd> while dragging to snap to steps.
+          For an exact position, enter the value directly in the Inspector’s
+          <strong>Transform</strong> section.
+        </p>
+        <h2>Test from the game camera</h2>
+        <p>
+          <strong>Play</strong> runs the scene in the viewport. Use
+          <strong>Pause</strong> and <strong>Step</strong> to inspect motion
+          frame by frame. Stopping restores the scene to its state before Play,
+          so stop playback before editing values you want to keep.
+        </p>
+        <p>
+          Open <strong>Performance</strong> in the bottom tray to inspect frame
+          time and heap usage. <strong>Console</strong> shows runtime messages.
+          For the full keyboard reference, press <kbd>F1</kbd>.
+        </p>
+      }
+      @case ("scripting") {
+        <h2>Create and attach a component</h2>
+        <ol>
+          <li>
+            Select <strong>Lantern</strong> in the Hierarchy. In the Inspector
+            choose <strong>Add Component</strong>, then
+            <strong>New Script</strong>. Name the class
+            <code>SpinLantern</code>.
+          </li>
+          <li>
+            Studio opens the generated Java file and compiles it. Once
+            compilation succeeds, the new component is attached to the selected
+            entity. Return to the <strong>Scene</strong> tab and find
+            <strong>SpinLantern</strong> in its Inspector.
+          </li>
+          <li>
+            Set the component’s spin speed to <code>90</code>, save the scene,
+            and choose <strong>Play</strong>. The cube turns a quarter
+            revolution per second around its Y axis.
+          </li>
+        </ol>
+        <h2>Change the behavior</h2>
+        <p>
+          The template reads a public field in <code>update(float dt)</code>.
+          The elapsed time <code>dt</code> keeps angular speed consistent across
+          frame rates. To reverse the turn, stop Play and set the field to
+          <code>-90</code> in the Inspector.
+        </p>
+        <figure>
+          <a href="assets/code.webp"
+            ><img
+              src="assets/code.webp"
+              width="2160"
+              height="1350"
+              loading="lazy"
+              alt="A Java rotation component open in Studio alongside the scene Hierarchy."
+          /></a>
+          <figcaption>
+            A rotation component in the Studio code editor.
+          </figcaption>
+        </figure>
+        <h2>Compile and diagnose a change</h2>
+        <p>
+          Double-click the script in the Project tray to open it. Save code
+          changes with <kbd>Ctrl</kbd> + <kbd>S</kbd> and use
+          <strong>Compile</strong> to rebuild. Open
+          <strong>Problems</strong> and select a compiler diagnostic to jump to
+          its file and line.
+        </p>
+        <p>
+          If Studio reports that the runtime has no Java compiler, launch Studio
+          from a source checkout using JDK 25 and Maven as described in
+          <a routerLink="/docs/installation">Installation</a>.
+        </p>
+      }
+      @case ("materials") {
+        <h2>Start with a shape</h2>
+        <p>
+          Stop playback and select <strong>Lantern</strong> in the Hierarchy. In
+          its shape component, open the <strong>Material</strong> picker and
+          choose <strong>New Shader</strong>. Studio opens the Shader Tool with
+          a graph for this object.
+        </p>
+        <h2>Set the surface color</h2>
+        <p>
+          Find <strong>Principled BSDF</strong> and change
+          <strong>Base Color</strong> to a warm amber. Keep its shader output
+          connected to the <strong>Surface</strong> input on
+          <strong>Material Output</strong>. The preview shows how the material
+          responds to light. Choose <strong>Save</strong> in the Shader Tool to
+          put the edited shader on the lantern.
+        </p>
+        <figure>
+          <a href="assets/shader.webp"
+            ><img
+              src="assets/shader.webp"
+              width="2160"
+              height="1350"
+              loading="lazy"
+              alt="Principled BSDF connected to the material output with a sphere showing the surface preview."
+          /></a>
+          <figcaption>
+            Follow the connection from the surface shader to Material Output.
+          </figcaption>
+        </figure>
+        <h2>Share the shader</h2>
+        <p>
+          Choose <strong>Save Shader…</strong> and name it
+          <code>LanternAmber</code>. In the Scene tab, select the original
+          <strong>Cube</strong> and choose <strong>LanternAmber</strong> from
+          its Material picker. Save the scene. The reusable shader is in the
+          project’s <code>assets/materials/</code> folder.
+        </p>
+      }
+      @case ("prefabs") {
+        <h2>Save a reusable object</h2>
+        <p>
+          In the Hierarchy, right-click <strong>Lantern</strong> and choose
+          <strong>Save as Prefab</strong>. Name it <code>Lantern</code>. Studio
+          creates the prefab asset and links the original entity to it. Children
+          of the selected entity are included.
+        </p>
+        <h2>Place a second instance</h2>
+        <p>
+          Drag the prefab from the Project tray into the scene. You can also
+          select the asset and choose <strong>Add to Scene</strong> in the
+          Inspector. Move the new instance beside the first, then save the
+          scene.
+        </p>
+        <h2>Apply or revert an override</h2>
+        <p>
+          If you followed <a routerLink="/docs/scripting">Java scripting</a>,
+          change the spin speed on one linked instance. Its
+          <strong>Prefab Instance</strong> section lists the changed field.
+          Choose <strong>Revert</strong> to restore the inherited value, or
+          <strong>Apply to Prefab</strong> to write the override to the source.
+          Other instances inherit the updated value unless they have their own
+          override.
+        </p>
+        <h2>Find and move assets</h2>
+        <p>
+          Select the prefab in the Project tray. The Inspector’s
+          <strong>Used By</strong> list identifies its placements across scenes.
+          Select a row to open that placement. Rename or move the prefab in the
+          Project tray to preserve its links. When moving it in a file manager,
+          move its adjacent <code>.nulzs-asset</code> sidecar with it and choose
+          <strong>Refresh</strong> in the Project tray.
+        </p>
+      }
+    }
+    <nav class="turn-page" aria-label="Adjacent chapters">
+      @if (previous(); as page) {
+        <a [routerLink]="['/docs', page.slug]"
+          ><span>Previous guide</span>{{ page.label }}</a
+        >
+      }
+      @if (next(); as page) {
+        <a class="next" [routerLink]="['/docs', page.slug]"
+          ><span>Next guide</span>{{ page.label }}</a
+        >
+      }
+    </nav>
+  </article>
+</div>

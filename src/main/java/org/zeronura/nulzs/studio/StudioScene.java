@@ -123,7 +123,9 @@ final class StudioScene extends Scene {
     private Path selectedAsset;
     private boolean inspectScene = true;
     private TransformGizmo.Mode tool = TransformGizmo.Mode.MOVE;
-    private boolean selectionMode = true;
+    private enum PointerMode { SELECT, HAND, TRANSFORM }
+
+    private PointerMode pointerMode = PointerMode.SELECT;
 
     private boolean playing;
     private boolean paused;
@@ -830,14 +832,21 @@ final class StudioScene extends Scene {
         float button = Theme.CONTROL_SIZE;
         float row = button + 4f;
         float x = shelf.centerX() - button * 0.5f;
-        float contentHeight = 13f * row + 26f;
+        float contentHeight = 14f * row + 26f;
         boolean scrolls = contentHeight > shelf.height();
         float scroll = scrolls ? ui.beginScroll("viewportTools", shelf, contentHeight) : 0f;
         float y = shelf.y() + 5f - scroll;
         if (ui.iconButton("viewportSelect", Icon.SELECT, new Rect(x, y, button, button), "Select or box-select",
-                selectionMode && drawingTool() == null)) {
+                pointerMode == PointerMode.SELECT && drawingTool() == null)) {
             finishTools();
-            selectionMode = true;
+            pointerMode = PointerMode.SELECT;
+        }
+        y += row;
+        String handTip = playing ? "Stop playback to navigate the scene" : viewport.twoD
+                ? "Hand (H): drag to pan" : "Hand (H): drag to pan, Alt-drag to orbit";
+        if (ui.iconButton("viewportHand", Icon.PAN, new Rect(x, y, button, button), handTip,
+                handMode(), playing ? Theme.TEXT_MUTED : Theme.TEXT) && !playing) {
+            activateHand();
         }
         y += row;
         TransformGizmo.Mode[] modes = TransformGizmo.Mode.values();
@@ -845,7 +854,7 @@ final class StudioScene extends Scene {
         String[] tips = {"Move (W)", "Rotate (E)", "Scale (R)"};
         for (int i = 0; i < modes.length; i++) {
             if (ui.iconButton("tool:" + i, icons[i], new Rect(x, y, button, button), tips[i],
-                    !selectionMode && tool == modes[i] && drawingTool() == null)) {
+                    transformMode() && tool == modes[i] && drawingTool() == null)) {
                 finishTools();
                 setTool(modes[i]);
             }
@@ -900,8 +909,18 @@ final class StudioScene extends Scene {
         }
     }
 
-    boolean selectionMode() {
-        return selectionMode;
+    boolean transformMode() {
+        return pointerMode == PointerMode.TRANSFORM;
+    }
+
+    boolean handMode() {
+        return pointerMode == PointerMode.HAND && !playing;
+    }
+
+    private void activateHand() {
+        finishTools();
+        pointerMode = PointerMode.HAND;
+        focus = Focus.VIEWPORT;
     }
 
     // --- Panels -------------------------------------------------------------------------------------------------
@@ -1255,6 +1274,8 @@ final class StudioScene extends Scene {
                 command(Icon.PENCIL, "Rename", Key.F2, false, false, this::renameSelection),
                 command(Icon.FRAME, "Frame Selected", Key.F, false, false, this::frameSelected),
                 Menu.SEPARATOR,
+                command(Icon.PAN, "Hand Tool", Key.H, false, false, this::activateHand)
+                        .checkedWhen(this::handMode).enabledWhen(() -> centerTab == SCENE_TAB && !playing && !ui.input.isMouseDown(MouseButton.LEFT)),
                 command(Icon.MOVE, "Move Tool", Key.W, false, false, () -> setTool(TransformGizmo.Mode.MOVE)),
                 command(Icon.ROTATE, "Rotate Tool", Key.E, false, false, () -> setTool(TransformGizmo.Mode.ROTATE)),
                 command(Icon.SCALE, "Scale Tool", Key.R, false, false, () -> setTool(TransformGizmo.Mode.SCALE)),
@@ -1650,7 +1671,7 @@ final class StudioScene extends Scene {
     }
 
     private void setTool(TransformGizmo.Mode mode) {
-        selectionMode = false;
+        pointerMode = PointerMode.TRANSFORM;
         tool = mode;
     }
 
@@ -2288,6 +2309,9 @@ final class StudioScene extends Scene {
         }
         finishTools();
         centerTab = SCENE_TAB;
+        if (pointerMode == PointerMode.HAND) {
+            pointerMode = PointerMode.SELECT;
+        }
         viewport.twoD = tool.twoD();
         focus = Focus.VIEWPORT;
         tool.start();
@@ -3758,6 +3782,7 @@ final class StudioScene extends Scene {
         dialog(Dialog.text("Keyboard Shortcuts", List.of(
                 "# Scene view",
                 "Right drag\tLook around; add W A S D, Q E to fly, Shift to go faster",
+                "H\tHand tool: left drag to pan in 2D or 3D",
                 "Middle drag\tPan",
                 "Alt + left drag\tOrbit round what you look at",
                 "Wheel\tZoom (with the right button held: fly speed)",

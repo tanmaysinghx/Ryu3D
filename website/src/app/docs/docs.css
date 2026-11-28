@@ -1,0 +1,241 @@
+:host {
+  display: block;
+}
+.manual {
+  display: grid;
+  grid-template-columns: minmax(185px, 235px) minmax(0, 770px);
+  column-gap: clamp(2rem, 6.5vw, 6.5rem);
+  align-items: start;
+  padding-block: 3.2rem 5.4rem;
+}
+.contents {
+  position: sticky;
+  top: 1.6rem;
+  border-right: 1px solid var(--line);
+  padding: 0.4rem 1.35rem 0.8rem 0;
+}
+.manual-label {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 650;
+  font-size: 1.08rem;
+}
+.manual-label svg {
+  color: var(--blue);
+}
+.contents nav {
+  display: block;
+  min-height: auto;
+}
+.chapter-group {
+  margin-top: 1.65rem;
+}
+.chapter-group p {
+  margin: 0 0 0.5rem 0.65rem;
+  color: #9daec2;
+  font: 530 0.78rem/1.5 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.chapter-group a {
+  display: block;
+  padding: 0.47rem 0.72rem;
+  color: #c7d0da;
+  border-radius: 4px;
+  font-size: 0.96rem;
+}
+.chapter-group a[aria-current] {
+  background: #213046;
+  color: #c5dcff;
+  box-shadow: inset 2px 0 #92bcf5;
+}
+.mobile-chapters {
+  display: none;
+}
+.chapter {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.chapter .kicker {
+  font-size: 0.79rem;
+  gap: 0.65rem;
+  color: #a6c8fb;
+}
+.kicker span {
+  color: #778ba5;
+}
+.chapter h1 {
+  font-size: clamp(2.65rem, 4.6vw, 4.4rem);
+  margin: 0.65rem 0 0.8rem;
+  font-weight: 590;
+}
+.chapter h2 {
+  font-size: clamp(1.5rem, 2.1vw, 2rem);
+  margin: 2.4rem 0 0.8rem;
+  letter-spacing: -0.04em;
+  font-weight: 610;
+  line-height: 1.16;
+}
+.chapter p,
+.chapter li,
+.chapter dd {
+  color: #c5cfda;
+  font-size: 1rem;
+  line-height: 1.75;
+  max-width: 72ch;
+}
+.chapter p {
+  margin: 0.7rem 0 0;
+}
+.chapter .summary {
+  font-size: 1.15rem;
+  color: #d7dfe9;
+  max-width: 62ch;
+}
+.chapter strong,
+dt {
+  color: #f4f7fa;
+  font-weight: 600;
+}
+.chapter ol {
+  padding-left: 1.65rem;
+}
+.chapter li {
+  padding-left: 0.35rem;
+  margin: 0.65rem 0;
+}
+.chapter li::marker {
+  color: var(--blue);
+  font-weight: 600;
+}
+.chapter code,
+kbd {
+  font: 0.91em/1.6 var(--mono);
+  color: #d9e7ff;
+  overflow-wrap: anywhere;
+}
+kbd {
+  border: 1px solid #414f61;
+  border-radius: 4px;
+  padding: 0.05em 0.25em;
+  background: #202936;
+  white-space: nowrap;
+}
+.packages div {
+  display: grid;
+  grid-template-columns: 155px 1fr;
+  gap: 1rem;
+  border-top: 1px solid var(--line);
+  padding: 0.85rem 0;
+}
+.packages div:last-child {
+  border-bottom: 1px solid var(--line);
+}
+details {
+  border: 1px solid var(--line);
+  background: #171e27;
+  border-radius: 5px;
+  margin-top: 0.85rem;
+  padding: 0.8rem 1rem;
+}
+summary {
+  cursor: pointer;
+  color: #dae9ff;
+  font-weight: 570;
+}
+summary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+}
+pre {
+  background: #0d1218;
+  padding: 1rem;
+  border-radius: 4px;
+  overflow-x: auto;
+}
+pre code {
+  font-size: 0.9rem;
+}
+.chapter figure {
+  margin: 1.5rem 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.chapter figure a,
+.chapter img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.chapter figcaption {
+  background: #18202a;
+  font-size: 0.88rem;
+}
+.chapter p a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.turn-page {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 1.1rem;
+  margin-top: 2.5rem;
+  border-top: 1px solid var(--line);
+  min-height: auto;
+}
+.turn-page a {
+  font-weight: 550;
+  color: var(--blue);
+}
+.turn-page span {
+  display: block;
+  color: #aebaca;
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+.turn-page .next {
+  margin-left: auto;
+  text-align: right;
+}
+@media (max-width: 720px) {
+  .manual {
+    grid-template-columns: 1fr;
+    gap: 1.65rem;
+    padding-block: 1.35rem 3rem;
+  }
+  .contents {
+    position: static;
+    padding: 0 0 1rem;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .manual-label,
+  .contents nav {
+    display: none;
+  }
+  .mobile-chapters {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    font-size: 0.95rem;
+    color: #c4d2e3;
+  }
+  .mobile-chapters select {
+    flex: 1;
+    max-width: 24rem;
+    border-color: #46576b;
+    padding: 0.6rem;
+    background: #1c2632;
+  }
+}
+@media (max-width: 480px) {
+  .packages div {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+  }
+}

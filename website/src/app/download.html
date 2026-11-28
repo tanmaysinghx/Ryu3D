@@ -1,0 +1,52 @@
+<div class="download" aria-live="polite">
+  @if (system().os; as os) {
+    @if (canSelectChip()) {
+      <label class="chip-picker"
+        >Processor
+        <select #chip (change)="selectedChip.set(chip.value)">
+          <option value="">Select processor</option>
+          <option value="arm64">
+            {{ os === "macOS" ? "Apple silicon" : "ARM64" }}
+          </option>
+          <option value="x64">
+            {{ os === "macOS" ? "Intel" : "Intel / AMD (x64)" }}
+          </option>
+          @if (os !== "macOS") {
+            <option value="other">Other architecture</option>
+          }
+        </select>
+      </label>
+    }
+    @if (result(); as file) {
+      @if (file.kind === "native" || file.kind === "sdk") {
+        <a class="button primary" [href]="file.url"
+          ><svg aria-hidden="true"><use href="assets/icons.svg#download" /></svg
+          >Download {{ file.kind === "sdk" ? "SDK for macOS" : "for " + os }}</a
+        >
+        <p class="download-info">
+          {{ release()?.tag_name }} ·
+          {{
+            file.kind === "sdk"
+              ? "SDK ZIP · JDK 25 and Maven required"
+              : format[os] + " · " + file.arch
+          }}
+        </p>
+      } @else if (file.kind === "unavailable") {
+        <p class="notice">
+          {{ release()?.tag_name }} has no installer for this {{ os }} system.
+        </p>
+      }
+    } @else if (failed()) {
+      <button class="button primary" type="button" (click)="check()">
+        Retry download check
+      </button>
+      <p class="download-info">
+        GitHub release information is temporarily unavailable.
+      </p>
+    } @else {
+      <p class="notice">Checking your desktop download…</p>
+    }
+  } @else {
+    <p class="notice">Visit on a desktop computer to download Studio.</p>
+  }
+</div>

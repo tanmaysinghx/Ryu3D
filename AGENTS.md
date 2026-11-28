@@ -13,6 +13,7 @@ Ryu3D is a Java 25 and LWJGL game engine with a custom 2D and 3D editor. The edi
 
 | Area | Status |
 | --- | --- |
+| Product website | The Angular app in `website/` includes a Studio screenshot tour, an in-site manual covering installation through scripting and prefabs, and resolves desktop downloads from the published Ryu3D GitHub release. Use `npm start`, `npm test`, and `npm run build` from that folder. |
 | Startup branding | The eight-second splash uses a centered 640 × 360 window with a feathered reveal across the dragon outline and a small project label. The splash has its own native window. The maximized workspace takes over after its first frame has been drawn and swapped. The Project Hub uses the same mark. A dark-backed version with heavier contours is used for the desktop icon and menu bar. |
 | Menu coverage | One brand icon leads the text-only menu bar. Command rows, submenus, and context menus use the shared icons. Very narrow windows group the menus under Menus. |
 | Editor icon redesign | The menus, toolbar, tabs, hierarchy, asset browser, inspector, and pickers share an antialiased, optically sized icon atlas. Standard icons and controls align across panels. Blue marks focused or checked states. Scene tools and entity types use semantic tints. |

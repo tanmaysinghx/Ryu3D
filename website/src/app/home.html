@@ -1,0 +1,119 @@
+<section class="hero" aria-labelledby="headline">
+  <img
+    class="cover"
+    src="assets/shrine-valley.webp"
+    fetchpriority="high"
+    width="1774"
+    height="887"
+    alt=""
+  />
+  <div class="shell hero-content">
+    <p class="kicker"><span class="rule"></span>Open-source game engine</p>
+    <h1 id="headline">Build worlds.<br /><em>Write Java.</em></h1>
+    <p class="lede">
+      A 2D and 3D game engine with scene editing, visual shaders, and live Java
+      scripting in one desktop studio.
+    </p>
+    <ryu-download />
+  </div>
+  <p class="art-credit">Shrine Valley <span>/ Concept art</span></p>
+</section>
+<div class="spec-rail">
+  <dl class="shell specs">
+    <div>
+      <dt>Language</dt>
+      <dd>Java 25</dd>
+    </div>
+    <div>
+      <dt>Graphics</dt>
+      <dd>OpenGL 3.3</dd>
+    </div>
+    <div>
+      <dt>Bindings</dt>
+      <dd>LWJGL</dd>
+    </div>
+    <div>
+      <dt>License</dt>
+      <dd>MIT</dd>
+    </div>
+  </dl>
+</div>
+<section class="shell tour" id="studio" aria-labelledby="tour-title">
+  <p class="kicker"><span class="rule"></span>Studio tour</p>
+  <h2 id="tour-title">Inside the editor.</h2>
+  <div class="tour-grid">
+    <div
+      class="tool-menu"
+      role="group"
+      aria-label="Choose an editor screenshot"
+    >
+      @for (tool of tools; track tool.image) {
+        <button
+          type="button"
+          [attr.aria-pressed]="view() === tool"
+          (click)="view.set(tool)"
+        >
+          <svg aria-hidden="true">
+            <use [attr.href]="'assets/icons.svg#' + tool.icon" /></svg
+          >{{ tool.name }}
+        </button>
+      }
+      <div class="tool-copy" aria-live="polite">
+        <h3>{{ view().title }}</h3>
+        <p>{{ view().description }}</p>
+      </div>
+    </div>
+    <figure class="screenshot">
+      <a
+        [href]="'assets/' + view().image + '.webp'"
+        [attr.aria-label]="'Open full-size ' + view().name + ' screenshot'"
+      >
+        <img
+          [src]="'assets/' + view().image + '.webp'"
+          [alt]="view().alt"
+          width="2160"
+          height="1350"
+          loading="lazy"
+      /></a>
+      <figcaption>
+        <span>Ryu3D Studio <i>/</i> {{ view().name }}</span
+        ><a [href]="'assets/' + view().image + '.webp'"
+          ><svg aria-hidden="true"><use href="assets/icons.svg#frame" /></svg
+          >Full size</a
+        >
+      </figcaption>
+    </figure>
+  </div>
+</section>
+<section class="features" id="features" aria-labelledby="feature-title">
+  <div class="shell">
+    <p class="kicker"><span class="rule"></span>Engine features</p>
+    <h2 id="feature-title">From blockout to playtest.</h2>
+    <div class="capabilities">
+      <article>
+        <svg aria-hidden="true"><use href="assets/icons.svg#terrain" /></svg>
+        <h3>Shape the landscape</h3>
+        <p>
+          Sculpt terrain, paint tilemaps, and trace paths for roads, walls, and
+          railings.
+        </p>
+      </article>
+      <article>
+        <svg aria-hidden="true"><use href="assets/icons.svg#layers" /></svg>
+        <h3>Reuse what you build</h3>
+        <p>
+          Save entity hierarchies as prefabs. Apply a change to the source or
+          keep an override in one scene.
+        </p>
+      </article>
+      <article>
+        <svg aria-hidden="true"><use href="assets/icons.svg#pulse" /></svg>
+        <h3>Profile in play mode</h3>
+        <p>
+          Play in the viewport and inspect frame times, heap usage, and script
+          diagnostics in the developer trays.
+        </p>
+      </article>
+    </div>
+  </div>
+</section>
