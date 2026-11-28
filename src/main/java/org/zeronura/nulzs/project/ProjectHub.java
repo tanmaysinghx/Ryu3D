@@ -36,10 +36,14 @@ public final class ProjectHub implements Game {
         this.initialMessage = initialMessage;
     }
 
+    public static EngineConfig config() {
+        return EngineConfig.defaults().withTitle("Ryu3D - Project Hub").withSize(960, 600);
+    }
+
     @Override
     public void start(Engine engine) {
         if (!System.getProperty("engine.window", "").matches("\\d+x\\d+")) {
-            engine.window().maximize();
+            engine.window().fitPrimaryWorkArea(hubConfig.width(), hubConfig.height());
         }
         engine.setLauncher(this, hubConfig);
         engine.scenes().set(new HubScene());
@@ -76,6 +80,7 @@ public final class ProjectHub implements Game {
         private volatile Color updateStatusColor = ACCENT;
         private float notesScroll;
         private boolean viewingTerms;
+        private boolean updateLinkCopied;
         private boolean updateTermsAccepted;
         private boolean updateTermsWarning;
 
@@ -148,11 +153,8 @@ public final class ProjectHub implements Game {
             int w = engine().width();
             int h = engine().height();
             if (w > 0 && h > 0) {
-                // Scale up to fill the window; allow up to 2.5x for large/HiDPI displays
-                float contentScale = Math.max(1f, engine().window().contentScale());
-                float fit = Math.min(w / 960f, h / 600f);
-                float scale = Math.max(0.6f, Math.min(2.5f, fit * contentScale));
-                Gui.setFixedScale(scale);
+                // Framebuffer dimensions already include the display pixel density.
+                Gui.setFixedScale(Math.min(w / 1152f, h / 720f));
             }
         }
 
@@ -207,6 +209,7 @@ public final class ProjectHub implements Game {
             Rect checkBtn = new Rect(cx + containerW - actionW, headerCY - actionH * 0.5f, actionW, actionH);
             if (pendingUpdate != null) {
                 if (gui.button("hub-update", "Update " + pendingUpdate.tag(), checkBtn)) {
+                    if (!updateModalOpen && updater.state() == AppUpdater.State.FAILED) updater.reset();
                     updateModalOpen = true;
                 }
             } else {
@@ -311,7 +314,9 @@ public final class ProjectHub implements Game {
                 float barY = notesBox.y() + notesBox.height() + 12f;
                 String msg = updater.state() == AppUpdater.State.FAILED
                         ? "Update failed: " + updater.errorMessage() : updater.statusText();
-                gui.text(fit(gui, msg, box.width() - 2f * pad - 150f, 1.45f),
+                float statusWidth = box.width() - 2f * pad;
+                if (updater.state() == AppUpdater.State.DOWNLOADING && updater.totalBytes() > 0) statusWidth -= 150f;
+                gui.text(fit(gui, msg, statusWidth, 1.45f),
                         box.x() + pad, barY, 1.45f, updater.state() == AppUpdater.State.FAILED ? ERROR : Color.WHITE);
                 if (updater.state() == AppUpdater.State.DOWNLOADING && updater.totalBytes() > 0) {
                     int pct = Math.round(updater.progress() * 100f);
@@ -342,11 +347,13 @@ public final class ProjectHub implements Game {
                     updater.cancel();
                 }
             } else {
-                if (gui.button("hub-update-now", "Update & Restart",
+                boolean failed = updater.state() == AppUpdater.State.FAILED;
+                if (gui.button("hub-update-now", failed ? "Retry" : "Update & Restart",
                         new Rect(box.x() + box.width() - pad - 160f, btnY, 160f, 34f))) {
                     if (!updateTermsAccepted) {
                         updateTermsWarning = true;
                     } else {
+                        updateLinkCopied = false;
                         TermsAgreement.accept();
                         updater.start(release, List.of("hub"), () -> quitRequested = true);
                     }
@@ -355,7 +362,13 @@ public final class ProjectHub implements Game {
                         new Rect(box.x() + box.width() - pad - 280f, btnY, 110f, 34f))) {
                     updateModalOpen = false;
                 }
-                if (gui.button("hub-update-skip", "Skip Version",
+                if (failed) {
+                    String label = updateLinkCopied ? "Link copied" : "Copy download link";
+                    if (gui.button("hub-update-copy", label, new Rect(box.x() + pad, btnY, 182f, 34f))) {
+                        input().setClipboard(release.manualDownloadUrl());
+                        updateLinkCopied = true;
+                    }
+                } else if (gui.button("hub-update-skip", "Skip Version",
                         new Rect(box.x() + pad, btnY, 130f, 34f))) {
                     UpdateChecker.skipVersion(release.version());
                     availableUpdate = null;
@@ -479,7 +492,7 @@ public final class ProjectHub implements Game {
                 }
                 if (gui.button("edit:" + project.name(), "Studio", new Rect(row.x() + row.width() - 304f, buttonY, 100f, 34f))) {
                     engine().switchGame(new org.zeronura.nulzs.studio.Studio(project),
-                            org.zeronura.nulzs.studio.Studio.configFor(project));
+                            org.zeronura.nulzs.studio.Studio.configFor(project), true);
                 }
             }
             if (projects.size() > visibleRows) {
@@ -530,11 +543,12 @@ public final class ProjectHub implements Game {
             gui.text("Quick Reference", header.x() + pad, header.centerY() - gui.textHeight(2.2f) * 0.5f, 2.2f, Color.WHITE);
 
             String[][] rows = {
-                    {"./engine editor MyGame", "Open in Ryu3D Studio"},
+                    {"./engine editor MyGame", "Open in Studio"},
                     {"./engine new MyGame", "Create a new project"},
                     {"./engine run MyGame", "Compile and launch"},
                     {"./engine hub", "Open Project Hub"},
-                    {"F3 / F11 / F12", "Stats / Fullscreen / Screenshot"},
+                    {"F3 / F11", "Stats / Fullscreen"},
+                    {"F12", "Take screenshot"},
             };
             float y = panel.y() + headerH + 16f;
             float lineH = 28f;
@@ -573,7 +587,7 @@ public final class ProjectHub implements Game {
             try {
                 Projects.setActiveProject(Projects.SETTINGS_FILE, isDefault ? null : project.name());
                 refresh();
-                report(isDefault ? "The hub will open on launch." : project.name() + " will launch by default.", true);
+                report(isDefault ? "Default game cleared." : "./engine run will play " + project.name() + ".", true);
             } catch (IOException e) {
                 report("Could not save the default project: " + e.getMessage(), false);
             }

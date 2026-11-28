@@ -267,8 +267,17 @@ public class Window {
 
     /** Centers and sizes the window inside the usable desktop area. Returns its new size, or null if unavailable. */
     public int[] fitPrimaryWorkArea() {
+        if (isFullscreen()) return null;
+        return fitPrimaryWorkArea(Integer.MAX_VALUE, Integer.MAX_VALUE);
+    }
+
+    /** Presents a restored window at the preferred logical size, scaled down on smaller desktops. */
+    public int[] fitPrimaryWorkArea(int preferredWidth, int preferredHeight) {
+        maximizeOnShow = false;
+        setFullscreen(false);
+        if (glfwGetWindowAttrib(handle, GLFW_MAXIMIZED) == GLFW_TRUE) glfwRestoreWindow(handle);
         long monitor = glfwGetPrimaryMonitor();
-        if (isFullscreen() || monitor == MemoryUtil.NULL) {
+        if (monitor == MemoryUtil.NULL) {
             return null;
         }
         try (var stack = MemoryStack.stackPush()) {
@@ -280,11 +289,16 @@ public class Window {
             if (w.get(0) <= 0 || h.get(0) <= 0) {
                 return null;
             }
-            int targetWidth = Math.round(w.get(0) * 0.85f);
-            int targetHeight = Math.round(h.get(0) * 0.85f);
-            setWindowedSize(targetWidth, targetHeight);
-            glfwSetWindowPos(handle, x.get(0) + (w.get(0) - targetWidth) / 2,
-                    y.get(0) + (h.get(0) - targetHeight) / 2);
+            int targetWidth = Math.min(preferredWidth, Math.round(w.get(0) * 0.85f));
+            int targetHeight = Math.min(preferredHeight, Math.round(h.get(0) * 0.85f));
+            // A manually resized or maximized window may differ from its cached settings.
+            windowedWidth = targetWidth;
+            windowedHeight = targetHeight;
+            glfwSetWindowSize(handle, targetWidth, targetHeight);
+            if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND) {
+                glfwSetWindowPos(handle, x.get(0) + (w.get(0) - targetWidth) / 2,
+                        y.get(0) + (h.get(0) - targetHeight) / 2);
+            }
             return new int[] {targetWidth, targetHeight};
         }
     }

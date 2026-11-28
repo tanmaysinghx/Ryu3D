@@ -20,6 +20,11 @@ package org.zeronura.nulzs.core;
 @FunctionalInterface
 public interface Game {
 
+    /** Applies this game's display settings when its window is ready to be presented. */
+    default void configureWindow(Engine engine) {
+        engine.applySettings();
+    }
+
     /** Called once the window and GL context exist. Set the first scene here. */
     void start(Engine engine);
 

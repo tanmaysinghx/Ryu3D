@@ -3694,7 +3694,7 @@ final class StudioScene extends Scene {
 
     private void openHub() {
         confirmEverythingSaved(() -> {
-            var hubConfig = org.zeronura.nulzs.core.EngineConfig.defaults().withTitle("Ryu3D - Project Hub");
+            var hubConfig = ProjectHub.config();
             engine().switchGame(new ProjectHub(Projects.DEFAULT_ROOT, hubConfig, null), hubConfig);
         });
     }
@@ -3936,9 +3936,10 @@ final class StudioScene extends Scene {
     }
 
     private void showUpdateDialog(UpdateChecker.ReleaseInfo release) {
-        updater.reset();
+        if (!updater.busy()) updater.reset();
         dialog(new Dialog("Software Update", 620f, 560f) {
             private boolean viewingTerms;
+            private boolean updateLinkCopied;
             private boolean termsChecked = TermsAgreement.isAccepted();
             private boolean termsWarning;
 
@@ -3968,7 +3969,9 @@ final class StudioScene extends Scene {
                             ? "Update failed: " + updater.errorMessage()
                             : updater.statusText();
                     Color statusColor = updater.state() == AppUpdater.State.FAILED ? Theme.ERROR : Theme.TEXT;
-                    ui.text(ui.fit(statusLine, content.width() - 120f, Theme.SMALL_SCALE),
+                    float statusWidth = content.width();
+                    if (updater.state() == AppUpdater.State.DOWNLOADING && updater.totalBytes() > 0) statusWidth -= 120f;
+                    ui.text(ui.fit(statusLine, statusWidth, Theme.SMALL_SCALE),
                             content.x(), barY, Theme.SMALL_SCALE, statusColor);
                     if (updater.state() == AppUpdater.State.DOWNLOADING && updater.totalBytes() > 0) {
                         int pct = Math.round(updater.progress() * 100f);
@@ -3997,10 +4000,15 @@ final class StudioScene extends Scene {
                         updater.cancel();
                     }
                 } else if (updater.state() == AppUpdater.State.FAILED) {
-                    int pressed = buttons(ui, content, List.of("Close", "Retry"), 1);
+                    String copyLabel = updateLinkCopied ? "Link copied" : "Copy download link";
+                    int pressed = buttons(ui, content, List.of(copyLabel, "Close", "Retry"), 2);
                     if (pressed == 0) {
-                        close();
+                        ui.input.setClipboard(release.manualDownloadUrl());
+                        updateLinkCopied = true;
                     } else if (pressed == 1) {
+                        close();
+                    } else if (pressed == 2) {
+                        updateLinkCopied = false;
                         updater.start(release, List.of("editor", project.name()),
                                 () -> mainThread.add(() -> quitting = true));
                     }

@@ -17,12 +17,9 @@ import java.util.Optional;
 /**
  * The application entry point.
  *
- * <p>Launches, in order of preference: the project named on the command line, the default project from
- * {@code engine.properties}, or the project hub.
- *
  * <pre>
- * GameEngine                   default project, else the editor on the last project edited, else the editor on a
- *                              new blank project
+ * GameEngine                   the project hub
+ * GameEngine --run             the default game, or the editor if no default game is set
  * GameEngine MyGame            a specific project
  * GameEngine MyGame --scene scenes/Level.scene
  *                              a project, starting in one of its scene files instead of its game's first scene
@@ -41,10 +38,12 @@ public final class GameEngine {
         String projectName = null;
         String scene = null;
         boolean openHub = false;
+        boolean runDefault = false;
         boolean openEditor = false;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             switch (arg) {
+                case "--run" -> runDefault = true;
                 case "--hub" -> openHub = true;
                 case "--editor", "-e" -> openEditor = true;
                 case "--scene" -> {
@@ -76,10 +75,11 @@ public final class GameEngine {
         }
 
         Path root = Projects.DEFAULT_ROOT;
-        EngineConfig hubConfig = EngineConfig.defaults().withTitle("Ryu3D - Project Hub");
+        EngineConfig hubConfig = ProjectHub.config();
         String problem = null;
 
-        if (openEditor || (!openHub && projectName == null
+        boolean launchGame = !openHub && (runDefault || projectName != null || scene != null);
+        if (openEditor || (launchGame && projectName == null
                 && Projects.activeProject(Projects.SETTINGS_FILE).isEmpty())) {
             String editing = projectName != null ? projectName : Studio.lastProject();
             Optional<ProjectInfo> project = editing == null ? Optional.empty() : Projects.find(root, editing);
@@ -98,7 +98,7 @@ public final class GameEngine {
             }
         }
 
-        if (!openHub && !openEditor) {
+        if (launchGame && !openEditor) {
             if (projectName == null) {
                 projectName = Projects.activeProject(Projects.SETTINGS_FILE).orElse(null);
             }
@@ -166,7 +166,7 @@ public final class GameEngine {
         if (error != null) {
             System.err.println(error);
         }
-        System.err.println("Usage: GameEngine [ProjectName] [--scene scenes/Name.scene] [--editor] [--hub]");
+        System.err.println("Usage: GameEngine [ProjectName] [--scene scenes/Name.scene] [--editor] [--run] [--hub]");
         if (error != null) {
             System.exit(2);
         }

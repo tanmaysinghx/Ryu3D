@@ -34,6 +34,8 @@ public final class UpdateChecker {
     private UpdateChecker() {
     }
 
+    public record AssetDetails(String sha256, long size) {}
+
     /** Metadata and downloadable asset URLs for a GitHub Release. */
     public record ReleaseInfo(
             String tag,
@@ -47,13 +49,30 @@ public final class UpdateChecker {
             String jarName,
             String installerUrl,
             String installerName,
-            String checksumsUrl) {
+            String checksumsUrl,
+            Map<String, AssetDetails> assetDetails) {
+
+        public ReleaseInfo {
+            assetDetails = Map.copyOf(assetDetails);
+        }
+
+        public ReleaseInfo(String tag, String version, String name, String notes, String htmlUrl,
+                           String sdkZipUrl, String sdkZipName, String jarUrl, String jarName,
+                           String installerUrl, String installerName, String checksumsUrl) {
+            this(tag, version, name, notes, htmlUrl, sdkZipUrl, sdkZipName, jarUrl, jarName,
+                    installerUrl, installerName, checksumsUrl, Map.of());
+        }
 
         public String preferredAssetUrl() {
             if (Boolean.getBoolean("ryu3d.app") && installerUrl != null) {
                 return installerUrl;
             }
             return sdkZipUrl != null ? sdkZipUrl : jarUrl;
+        }
+
+        public String manualDownloadUrl() {
+            String url = preferredAssetUrl();
+            return url == null ? htmlUrl : url;
         }
 
         public String preferredAssetName() {
@@ -128,6 +147,7 @@ public final class UpdateChecker {
         String installerUrl = null;
         String installerName = null;
         String checksumsUrl = null;
+        Map<String, AssetDetails> assetDetails = new LinkedHashMap<>();
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         String wantedExt = os.contains("mac") ? ".dmg" : os.contains("win") ? ".exe" : ".deb";
         Object assetsObj = root.get("assets");
@@ -141,6 +161,10 @@ public final class UpdateChecker {
                 if (assetName.isEmpty() || url.isEmpty()) {
                     continue;
                 }
+                String digest = str(asset.get("digest"));
+                String hash = digest.matches("sha256:[a-fA-F0-9]{64}") ? digest.substring("sha256:".length()) : null;
+                long size = asset.get("size") instanceof Number bytes ? bytes.longValue() : -1L;
+                assetDetails.put(assetName, new AssetDetails(hash, size));
                 if (assetName.equals("SHA256SUMS.txt")) {
                     checksumsUrl = url;
                 } else if (assetName.endsWith(wantedExt)) {
@@ -156,7 +180,7 @@ public final class UpdateChecker {
             }
         }
         return new ReleaseInfo(tag, version, name, notes, htmlUrl, sdkZipUrl, sdkZipName,
-                jarUrl, jarName, installerUrl, installerName, checksumsUrl);
+                jarUrl, jarName, installerUrl, installerName, checksumsUrl, assetDetails);
     }
 
     /** Parses {@code SHA256SUMS.txt} lines ({@code <hex>  <filename>}) into a filename-to-hash map. */

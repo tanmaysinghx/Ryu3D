@@ -39,6 +39,17 @@ public final class Studio implements Game {
     }
 
     @Override
+    public void configureWindow(Engine engine) {
+        if (!Boolean.getBoolean("engine.fullscreen")) {
+            engine.settings().setFullscreen(false);
+        }
+        engine.applySettings();
+        if (!System.getProperty("engine.window", "").matches("\\d+x\\d+")) {
+            engine.window().maximize();
+        }
+    }
+
+    @Override
     public void start(Engine engine) {
         StudioPrefs prefs = StudioPrefs.load();
         previousScale = Gui.fixedScale();
@@ -46,13 +57,6 @@ public final class Studio implements Game {
         style.textScale = Theme.TEXT_SCALE;
         style.padding = 6f;
         style.radius = Theme.RADIUS;
-        if (engine.window().isFullscreen() && !Boolean.getBoolean("engine.fullscreen")) {
-            engine.settings().setFullscreen(false);
-            engine.applySettings();
-        }
-        if (!System.getProperty("engine.window", "").matches("\\d+x\\d+")) {
-            engine.window().maximize();
-        }
         engine.scenes().set(new StudioScene(project, prefs));
     }
 

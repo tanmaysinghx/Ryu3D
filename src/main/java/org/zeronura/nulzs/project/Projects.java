@@ -76,7 +76,7 @@ public final class Projects {
         return value.isEmpty() ? Optional.empty() : Optional.of(value);
     }
 
-    /** Makes a project launch by default; null clears it so the hub opens instead. */
+    /** Selects the default game for an explicit run command. Pass null to clear it. */
     public static void setActiveProject(Path settingsFile, String name) throws IOException {
         Properties properties = new Properties();
         if (Files.isRegularFile(settingsFile)) {

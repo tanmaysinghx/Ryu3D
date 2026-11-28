@@ -14,15 +14,17 @@ INSTALLED_ENGINE=$HOME/.m2/repository/org/zeronura/nulzs-game-engine/$VERSION/nu
 
 usage() {
     cat <<'EOF'
-Usage: ./engine <command> [arguments]
+Usage: ./engine [command] [arguments]
+
+  ./engine                 open the project hub
 
   run [Project]            build and launch a project (default project, else the editor on the last project edited)
   editor [Project]         build and open the editor on a project (or the last one edited)
   hub                      build every project and open the project hub
   new <Project> [desc]     create a blank project: projects/<Project>, with its own code, build and assets
   list                     list projects
-  default <Project>        launch <Project> when no project is named
-  default --clear          open the hub when no project is named
+  default <Project>        choose the default game for ./engine run
+  default --clear          clear the default game for ./engine run
   screenshot <Project> <file.png> [frame]
                            launch, save one frame as a PNG, and exit
   export <Project> <linux|windows|android>
@@ -125,14 +127,14 @@ launch() {
     java $JAVA_OPTIONS -cp "$classpath" "$@"
 }
 
-command="${1:-run}"
+command="${1:-hub}"
 [ $# -gt 0 ] && shift
 
 case "$command" in
     run)
         dir=$(named_project "${1:-}")
         classpath=$(build_projects $dir)
-        launch "$classpath" "$LAUNCHER" "$@"
+        launch "$classpath" "$LAUNCHER" --run "$@"
         ;;
     hub)
         classpath=$(build_projects)
@@ -158,10 +160,10 @@ case "$command" in
     default)
         if [ "${1:-}" = "--clear" ]; then
             rm -f engine.properties
-            echo "The hub will open when no project is named."
+            echo "Default game cleared."
         elif [ $# -eq 1 ] && [ -n "$(project_dir "$1")" ]; then
             printf 'activeProject=%s\n' "$1" > engine.properties
-            echo "$1 will launch by default."
+            echo "./engine run will play $1."
         else
             echo "No project named '${1:-}' in projects/"; exit 1
         fi

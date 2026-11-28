@@ -75,6 +75,8 @@ public final class Engine {
     private EngineConfig launcherConfig;
     private Game pendingGame;
     private EngineConfig pendingConfig;
+    private boolean deferPendingWindow;
+    private boolean configureWindowAfterSwap;
 
     private boolean running;
     private boolean screenshotRequested;
@@ -138,7 +140,7 @@ public final class Engine {
             }
             input.setTouchMode(Boolean.getBoolean("engine.touch"));
             StandardActions.define(input.actions());
-            applySettings();
+            initialGame.configureWindow(this);
             framebufferWidth = window.getWidth();
             framebufferHeight = window.getHeight();
 
@@ -224,6 +226,10 @@ public final class Engine {
             // With vsync, or a graphics card that is behind, the CPU waits in here for it.
             DebugMode.begin(DebugMode.SWAP);
             window.swapBuffers();
+            if (configureWindowAfterSwap && framebufferWidth > 0 && framebufferHeight > 0) {
+                configureWindowAfterSwap = false;
+                game.configureWindow(this);
+            }
             if (splash != null && framebufferWidth > 0 && framebufferHeight > 0) {
                 // Reveal the workspace with its first rendered frame already in the front buffer.
                 window.show();
@@ -375,8 +381,14 @@ public final class Engine {
      * {@code next} starts in the same window.
      */
     public void switchGame(Game next, EngineConfig nextConfig) {
+        switchGame(next, nextConfig, false);
+    }
+
+    /** Optionally keeps the current window geometry until a frame of the new game has been presented. */
+    public void switchGame(Game next, EngineConfig nextConfig, boolean deferWindowUntilFirstFrame) {
         pendingGame = next;
         pendingConfig = nextConfig;
+        deferPendingWindow = deferWindowUntilFirstFrame;
     }
 
     /**
@@ -420,7 +432,10 @@ public final class Engine {
         settings = UserSettings.load(UserSettings.fileFor(nextConfig), nextConfig);
         // The next game's controls start from the defaults and its own saved changes, not this game's.
         input.actions().resetToDefaults();
-        applySettings();
+        configureWindowAfterSwap = deferPendingWindow;
+        if (!configureWindowAfterSwap) {
+            next.configureWindow(this);
+        }
 
         game = next;
         game.start(this);

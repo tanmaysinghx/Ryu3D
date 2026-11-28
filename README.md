@@ -46,7 +46,7 @@ Press **Play** (`Ctrl+P`) in the editor to test inside the viewport, or launch t
 ./engine run MyGame
 ```
 
-Running `./engine` with no arguments launches the configured default project, or opens the editor on the last project edited.
+Running `./engine` or the IntelliJ `GameEngine` configuration with no arguments opens the compact **Project Hub**. Choose **Studio** to edit a project or **Play** to run it.
 
 ### Launcher Commands
 
@@ -57,7 +57,7 @@ Running `./engine` with no arguments launches the configured default project, or
 | `./engine hub` | Build all projects and open the **Project Hub** |
 | `./engine new <Project> [desc]` | Create a blank project in `projects/<Project>/` |
 | `./engine list` | List all projects |
-| `./engine default <Project>` / `--clear` | Set or clear the default project launched on startup |
+| `./engine default <Project>` / `--clear` | Set or clear the default game for `./engine run` |
 | `./engine screenshot <Project> <file.png> [frame]` | Launch, capture one frame to PNG, and exit |
 | `./engine export <Project> <linux\|windows\|android>` | Package a game into `exports/<system>/` via `tools/export.sh` |
 | `./engine rig <folder\|file.psd>...` | Generate 2.5D rigs (`.rig.json`) from layered `.psd` files |
@@ -272,7 +272,8 @@ Run `./engine install` (or `mvn install`) to install `org.zeronura:nulzs-game-en
 ```
 
 The main launcher entry point is `org.zeronura.nulzs.GameEngine`, which accepts:
-- *(no args)* — default project, else last edited project in the editor, else a new `MyGame`
+- *(no args)* — open the **Project Hub**
+- `--run` — play the default project, or open the editor if no default is set
 - `MyGame` or `MyGame --scene scenes/Level.scene` — launch a project directly
 - `--editor [MyGame]` — open **Ryu3D Studio**
 - `--hub` — open the **Project Hub**

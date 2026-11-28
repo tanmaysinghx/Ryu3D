@@ -9,13 +9,15 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Downloads, verifies, and applies a GitHub Release update in the background, then restarts Ryu3D after exit.
@@ -67,13 +69,13 @@ public final class AppUpdater {
     }
 
     public void reset() {
-        state = State.IDLE;
         progress = 0f;
         downloadedBytes = 0L;
         totalBytes = 0L;
         statusText = "";
         errorMessage = null;
         cancelled = false;
+        state = State.IDLE;
     }
 
     /**
@@ -99,9 +101,9 @@ public final class AppUpdater {
                 if (cancelled) {
                     reset();
                 } else {
-                    state = State.FAILED;
                     errorMessage = e.getMessage() == null ? e.toString() : e.getMessage();
                     statusText = "Update failed";
+                    state = State.FAILED;
                 }
             }
         }, "ryu3d-updater");
@@ -120,40 +122,16 @@ public final class AppUpdater {
         Path stageDir = WorkspacePaths.resolve("saves", "updates", release.version()).toAbsolutePath();
         Files.createDirectories(stageDir);
 
-        HttpClient client = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
+        Path targetFile;
+        try (HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(20))
                 .followRedirects(HttpClient.Redirect.NORMAL)
-                .build();
-
-        Map<String, String> checksums = Map.of();
-        if (release.checksumsUrl() != null) {
-            statusText = "Fetching checksums...";
-            HttpRequest sumReq = HttpRequest.newBuilder(URI.create(release.checksumsUrl()))
-                    .timeout(Duration.ofSeconds(10))
-                    .header("User-Agent", "Ryu3D/" + EngineVersion.current())
-                    .GET().build();
-            HttpResponse<String> sumRes = client.send(sumReq, HttpResponse.BodyHandlers.ofString());
-            if (sumRes.statusCode() >= 200 && sumRes.statusCode() < 300) {
-                checksums = UpdateChecker.parseChecksums(sumRes.body());
-            }
+                .build()) {
+            targetFile = downloadVerified(client, release, stageDir);
         }
-
-        Path targetFile = stageDir.resolve(assetName);
-        downloadFile(client, assetUrl, targetFile);
         if (cancelled) {
             reset();
             return;
-        }
-
-        state = State.VERIFYING;
-        statusText = "Verifying SHA-256 checksum...";
-        String expectedHash = checksums.get(assetName);
-        if (expectedHash != null) {
-            String actualHash = UpdateChecker.sha256(targetFile);
-            if (!actualHash.equalsIgnoreCase(expectedHash)) {
-                Files.deleteIfExists(targetFile);
-                throw new IOException("Checksum mismatch for " + assetName);
-            }
         }
 
         state = State.APPLYING;
@@ -172,27 +150,93 @@ public final class AppUpdater {
         }
     }
 
-    private void downloadFile(HttpClient client, String url, Path destination)
+    Path downloadVerified(HttpClient client, ReleaseInfo release, Path stageDir)
             throws IOException, InterruptedException {
+        String assetName = release.preferredAssetName();
+        var details = release.assetDetails().get(assetName);
+        String expectedHash = details == null ? null : details.sha256();
+        Path partial = Files.createTempFile(stageDir, "download-", ".part");
+        try {
+            if (expectedHash == null && release.checksumsUrl() != null) {
+                fetchFile(client, release.checksumsUrl(), "Fetching checksums", partial, -1);
+                expectedHash = UpdateChecker.parseChecksums(Files.readString(partial)).get(assetName);
+            }
+            fetchFile(client, release.preferredAssetUrl(), "Downloading " + assetName, partial,
+                    details == null ? -1 : details.size());
+            if (cancelled) {
+                throw new InterruptedException();
+            }
+            if (expectedHash != null) {
+                state = State.VERIFYING;
+                statusText = "Verifying SHA-256 checksum...";
+                if (!expectedHash.equalsIgnoreCase(UpdateChecker.sha256(partial))) {
+                    throw new IOException("Checksum mismatch for " + assetName);
+                }
+            }
+            Path destination = stageDir.resolve(assetName);
+            return Files.move(partial, destination, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(partial);
+        }
+    }
+
+    <T> HttpResponse<T> sendWithRetry(HttpClient client, HttpRequest request,
+                                      HttpResponse.BodyHandler<T> handler, String stage)
+            throws IOException, InterruptedException {
+        for (int attempt = 1; ; attempt++) {
+            if (cancelled) {
+                throw new InterruptedException();
+            }
+            statusText = stage + (attempt == 1 ? "..." : " (attempt " + attempt + " of 3)...");
+            try {
+                HttpResponse<T> response = client.send(request, handler);
+                int status = response.statusCode();
+                if (status >= 200 && status < 300) {
+                    return response;
+                }
+                if (response.body() instanceof InputStream stream) {
+                    stream.close();
+                }
+                if (attempt == 3 || (status != 502 && status != 503 && status != 504)) {
+                    throw new IOException(stage + " failed (HTTP " + status + ")");
+                }
+            } catch (HttpTimeoutException e) {
+                if (attempt == 3) {
+                    throw new IOException(stage + " timed out", e);
+                }
+            }
+            Thread.sleep(500L * attempt);
+        }
+    }
+
+    private void fetchFile(HttpClient client, String url, String stage, Path destination, long expectedSize)
+            throws IOException, InterruptedException {
+        if (cancelled) throw new InterruptedException();
+        progress = 0f;
+        downloadedBytes = 0;
+        totalBytes = expectedSize;
+        statusText = stage + "...";
+        if (System.getProperty("os.name", "").startsWith("Mac") && url.startsWith("https://")
+                && Files.isExecutable(Path.of("/usr/bin/curl"))) {
+            fetchOnMac(url, destination);
+            return;
+        }
         HttpRequest req = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofMinutes(5))
                 .header("User-Agent", "Ryu3D/" + EngineVersion.current())
                 .GET().build();
-        HttpResponse<InputStream> res = client.send(req, HttpResponse.BodyHandlers.ofInputStream());
-        if (res.statusCode() < 200 || res.statusCode() >= 300) {
-            throw new IOException("Download failed with HTTP " + res.statusCode());
-        }
+        HttpResponse<InputStream> res = sendWithRetry(client, req, HttpResponse.BodyHandlers.ofInputStream(), stage);
         long length = res.headers().firstValueAsLong("Content-Length").orElse(-1L);
         totalBytes = length;
         downloadedBytes = 0L;
-        statusText = "Downloading " + destination.getFileName() + "...";
+        statusText = stage + "...";
 
         byte[] buffer = new byte[16384];
         try (InputStream in = res.body(); OutputStream out = Files.newOutputStream(destination)) {
             int read;
             while ((read = in.read(buffer)) != -1) {
                 if (cancelled) {
-                    return;
+                    throw new InterruptedException();
                 }
                 out.write(buffer, 0, read);
                 downloadedBytes += read;
@@ -202,6 +246,26 @@ public final class AppUpdater {
             }
         }
         progress = 1f;
+    }
+
+    private void fetchOnMac(String url, Path destination) throws IOException, InterruptedException {
+        Process transfer = new ProcessBuilder("/usr/bin/curl", "--disable", "--fail", "--silent",
+                "--location", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "20",
+                "--max-time", "300", "--retry", "2", "--output", destination.toString(), "--", url)
+                .start();
+        try {
+            while (!transfer.waitFor(150, TimeUnit.MILLISECONDS)) {
+                if (cancelled) throw new InterruptedException();
+                downloadedBytes = Files.size(destination);
+                if (totalBytes > 0) progress = Math.clamp(downloadedBytes / (float) totalBytes, 0f, 1f);
+            }
+            if (transfer.exitValue() == 28) throw new IOException("Download timed out");
+            if (transfer.exitValue() != 0) throw new IOException("Download failed (curl " + transfer.exitValue() + ")");
+            downloadedBytes = Files.size(destination);
+            progress = 1f;
+        } finally {
+            if (transfer.isAlive()) transfer.destroyForcibly().waitFor();
+        }
     }
 
     private static void launchDetachedUpdater(Path stageDir, Path appDir, Path archive, String assetName,
