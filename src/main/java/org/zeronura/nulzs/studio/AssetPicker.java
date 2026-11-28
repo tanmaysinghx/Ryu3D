@@ -1,5 +1,6 @@
 package org.zeronura.nulzs.studio;
 
+import org.zeronura.nulzs.core.Assets;
 import org.zeronura.nulzs.ui.Rect;
 
 import java.io.IOException;
@@ -21,6 +22,9 @@ final class AssetPicker {
     }
 
     static boolean accepts(Path file, String[] extensions) {
+        if (Assets.isTextureMetadata(file)) {
+            return false;
+        }
         if (extensions == null || extensions.length == 0) {
             return true;
         }
@@ -77,7 +81,7 @@ final class AssetPicker {
                 if (u.hover(row)) {
                     u.gui.rounded(row, 3f, Theme.ACCENT_DIM);
                 }
-                AssetKind.of(Path.of(file)).icon().draw(u.gui, row.x() + 6f, row.centerY() - 7f, 14f, Theme.TEXT_MUTED);
+                AssetKind.of(Path.of(file)).icon().drawInRow(u, row.x() + 6f, row, Theme.TEXT_MUTED);
                 u.textIn(u.fit(file, row.width() - 34f), row, row.x() + 26f, Theme.TEXT);
                 if (u.clicked(popup + ":" + file, row)) {
                     set.accept(file);

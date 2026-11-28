@@ -8,9 +8,9 @@ import java.util.Locale;
 
 /** What sort of file something in the Project panel is, by its extension: how it is pictured and what opening it does. */
 enum AssetKind {
-    FOLDER(Icon.FOLDER, "Folder", Color.rgb(0xD9B25F)),
+    FOLDER(Icon.FOLDER, "Folder", Color.rgb(0x9FAECC)),
     SCENE(Icon.SCENE, "Scene", Color.rgb(0x7FB7FF)),
-    SCRIPT(Icon.SCRIPT, "Java script", Color.rgb(0xF0A15C)),
+    SCRIPT(Icon.SCRIPT, "Java script", Color.rgb(0x8DD0BA)),
     MATERIAL(Icon.SHADER, "Material", Color.rgb(0xE07FD0)),
     GEOMETRY(Icon.GEOMETRY, "Geometry nodes", Color.rgb(0x3FD6A6)),
     PRESET(Icon.TREE, "Preset", Color.rgb(0x9BD36A)),

@@ -1,35 +1,24 @@
 # Nulzs Game Engine
 
-A Java game engine, with its own editor, for building 2D and 3D games — platformers, top-down games, card and puzzle
-games, first- and third-person games, and open worlds — from a single blank starting point.
+<img src="src/main/resources/branding/nulzs-icon.png" width="112" height="112" alt="Nulzs outlined dragon logo">
 
-Requires JDK 26 and Maven. Rendering is OpenGL 3.3 through LWJGL.
-
-## The folder
-
-```
-pom.xml, src/          the engine: built as a library, org.zeronura:nulzs-game-engine
-assets/                assets every project shares: the UI fonts, the Tree Tool's default pictures
-tools/                 the engine's tools (node catalogs from Blender, material baking, tree pictures, face shadows)
-engine                 the command-line tool
-exports/android/       builds of the games for players, one folder per system
-exports/linux/
-exports/windows/
-projects/<Name>/       the projects, each a folder of its own (not part of the repository)
-saves/                 settings and save games (not part of the repository)
-```
-
-The repository is the engine alone. Git leaves out `projects/`, everything built into `exports/`, saves, bug reports,
-and the Steamworks SDK and Steam's libraries wherever they are (Valve's licence does not allow publishing them).
+Nulzs is a Java engine for building 2D and 3D games. Its desktop editor lets you assemble scenes,
+edit Java components, and playtest changes in the viewport. Each game starts as a separate Maven project.
+The renderer uses OpenGL 3.3 through LWJGL.
 
 ## Quick start
 
+You’ll need JDK 25, Maven, and an OpenGL 3.3-capable graphics driver. From the repository root, create a project and open it in the editor.
+
 ```sh
-./engine                 # build and launch: the default project, else the editor (last project, or a new blank one)
-./engine editor MyGame   # open a project in the editor
-./engine new MyGame      # create a blank project
-./engine run MyGame      # build it and play it
+./engine new MyGame
+./engine editor MyGame
 ```
+
+Press **Play** in the editor to test the scene. To launch the game in its own window from the terminal, run `./engine run MyGame`.
+Running `./engine` by itself opens the default game if one is configured, or the editor otherwise.
+
+### Launcher commands
 
 | Command | What it does |
 |---|---|
@@ -50,6 +39,23 @@ its code changed since it last was. `mvn compile exec:exec` opens the hub or the
 
 The Project Hub lists every project, plays them, opens them in the editor, creates blank projects, and sets which
 one launches by default. Games started from the hub return to it with Esc.
+
+## Repository structure
+
+```
+pom.xml, src/          the engine: built as a library, org.zeronura:nulzs-game-engine
+assets/                assets every project shares: the UI fonts, the Tree Tool's default pictures
+tools/                 the engine's tools (node catalogs from Blender, material baking, tree pictures, face shadows)
+engine                 the command-line tool
+exports/android/       builds of the games for players, one folder per system
+exports/linux/
+exports/windows/
+projects/<Name>/       the projects, each a folder of its own (not part of the repository)
+saves/                 settings and save games (not part of the repository)
+```
+
+The repository is the engine alone. Git leaves out `projects/`, everything built into `exports/`, saves, bug reports,
+and the Steamworks SDK and Steam's libraries wherever they are (Valve's licence does not allow publishing them).
 
 ## Using the engine as a library
 
@@ -97,28 +103,32 @@ changed.
 `./engine editor MyGame` (or **Edit** on the hub) opens a project in the engine's editor:
 
 ```
- File  Edit  Create  Assets  View  Tools  Build  Options  Help                           [MyGame]
- [move rotate scale] [world/local] [snap] [path shader tree] [Save]   [> || >|]  [Compile] [Run Game]
-+-----------+------------------------------------------------+----------------+
-| Hierarchy | Scene | Connections | Door.java x | Shader: Rock | Inspector      |
-|           |   3D / 2D viewport, gizmos, grid               |   name, tags   |
-|           |   or the Connections graph                     |   transform    |
-|           |   or a script, or the Shader Tool's nodes      |   components   |
-+-----------+------------------------------------------------+   Add Comp...  |
-| Project | Console                                          |                |
-+--------------------------------------------------------------+----------------+
+ File  Edit  Create  Assets  View  Tools  Build  Debug  Options  Help        MyGame
+ [Save] [Undo Redo]           [Play Pause Step]                 [Compile] [Run Game]
++--------------------------------------------------------------+-----------------+
+| Scene | Connections | Door.java x | Shader: Rock            | Hierarchy       |
+| Tools | 3D / 2D viewport, gizmos, grid and XYZ compass        |                 |
+|       | or the Connections graph, script, or node editor     +-----------------+
+|       |                                                      | Inspector       |
++--------------------------------------------------------------+ name, tags      |
+| Project | Console | Problems | Performance                   | components      |
++--------------------------------------------------------------+-----------------+
 ```
 
 | Part | What it does |
 |---|---|
 | Menu bar | File (scenes, projects), Edit (undo, copy/paste, duplicate, tools), Create (empty, 3D shapes, sprites, cameras, models), Assets, View (panels, 2D/3D, grid, layout), Tools (Path Tool, Shader Tool, Geometry Nodes Tool, Tree Tool), Build (compile, play, run the game, Maven, package for players), Options (interface size, snap steps, compile on save), Help (shortcuts, F1) |
 | Hierarchy | The scene's entities as a tree: select, rename (F2), drag to parent or reorder, search, right-click menu |
-| Scene view | The scene as the game draws it, in 3D through an orbit/fly camera (right drag + WASD, middle drag, Alt+drag, wheel, F to frame) or flat in 2D; click or box-select; W/E/R move, rotate and scale gizmos with world or local axes and snapping; drop models and pictures from the Project panel |
+| Scene view | Orbit or fly in 3D, or work flat in 2D. Click an XYZ compass marker to look from that side. The left tool shelf holds selection, transform, snapping, and scene tools. Drop models and pictures from the Project panel. |
 | Inspector | The selection's name, tags, transform and every component's public fields — numbers dragged or typed, switches, enums, colours with a picker, vectors, asset paths with a file picker, links to other entities, and signals wired to other entities' methods; Add Component lists the project's scripts and the engine's components |
 | Connections | The scene as a node graph: each entity with its scripts, wires from fields to the entities they point at, signal wires labelled with the method they call, parent links; drag from a socket onto a node to link it |
 | Code editor | Scripts and other text files in tabs: Java colouring, line numbers, auto-indent, Ctrl+/ comments, Ctrl+F find, compile errors underlined |
 | Project | The project's assets and scripts: folder tree, tiles with picture thumbnails or a list, search, new folders/scripts/scenes, rename, delete to the trash, drag files into the scene or onto fields |
 | Console | Everything the editor, the compiler and a running game print, filtered by level; click a `File.java:12` line to open it there |
+| Problems | Search warnings and errors from the editor, compiler, and running game. Click an entry with a source location to open it. |
+| Performance | Inspect the last 120 editor frame intervals, mean and peak frame time, and JVM heap usage. Click the FPS readout to open it. |
+
+Use the tray control at the right end of the bottom tab bar to collapse or expand the dock. The editor restores the selected tray, height, and visibility on the next launch.
 
 **Scenes** are files in `projects/MyGame/assets/scenes/*.scene` (JSON). **Scripts** are the project's Java components;
 Assets > New Script writes one into the project's `src/main/java/<package>/scripts/`, and saving a script compiles it inside the
@@ -132,11 +142,17 @@ public void start(Engine engine) {
 }
 ```
 
+The editor stores stable texture IDs for sprite images. Renaming or moving a texture in the Project panel carries its
+`.nulzs-asset` file with it, so saved sprites keep their image. Older sprite paths still load and are upgraded on save.
+Select an image in **Project** and choose **Inspector > Sprite Filter**. **Smooth** blends adjacent pixels.
+**Pixel Art** keeps hard edges when the image is enlarged. The preview and sprites using the image update immediately.
+A sprite with its own **Pixel Art** checkbox enabled always uses nearest-neighbour sampling. The image setting is
+stored in its `.nulzs-asset` sidecar, so include the sidecar when moving or packaging the texture.
+
 ### Tools
 
-The **Tools** menu (and the toolbar buttons after the snap switch) holds the editor's tools. Esc or Tools > Stop
-Drawing puts a drawing tool down. The Terrain Tool is for 3D scenes and the Tile Map Tool for 2D ones; the menu offers
-each in its kind of scene, and the toolbar shows the one that fits.
+Access scene tools from the **Tools** menu or the shelf on the left of the Scene view. Press **Esc** or choose
+**Tools > Stop Drawing** to finish using a drawing tool. The shelf shows the Terrain Tool in 3D scenes and the Tile Map Tool in 2D scenes.
 
 | Tool | What it does |
 |---|---|

@@ -101,6 +101,8 @@ final class Ui {
     /** How large fields draw their text, for a canvas that zooms: 1 as usual. */
     private float widgetScale = 1f;
 
+    final IconAtlas icons = new IconAtlas();
+
     Ui(Gui gui, Input input) {
         this.gui = gui;
         this.input = input;
@@ -279,14 +281,18 @@ final class Ui {
 
     /** {@code text} cut short with "..." to fit a width. */
     String fit(String text, float maxWidth, float scale) {
+        return fit(text, maxWidth, scale, Typeface.BODY);
+    }
+
+    String fit(String text, float maxWidth, float scale, Typeface face) {
         if (text == null) {
             return "";
         }
-        if (gui.textWidth(text, scale) <= maxWidth) {
+        if (gui.textWidth(text, scale, face) <= maxWidth) {
             return text;
         }
         int keep = text.length();
-        while (keep > 0 && gui.textWidth(text.substring(0, keep) + "...", scale) > maxWidth) {
+        while (keep > 0 && gui.textWidth(text.substring(0, keep) + "...", scale, face) > maxWidth) {
             keep--;
         }
         return text.substring(0, keep) + "...";
@@ -341,19 +347,33 @@ final class Ui {
     // --- Buttons ----------------------------------------------------------------------------------------------
 
     boolean button(String id, String label, Rect rect) {
+        return button(id, null, label, rect, Theme.MENU_ICON);
+    }
+
+    boolean button(String id, Icon icon, String label, Rect rect, Color iconColor) {
         boolean hover = hover(rect);
         boolean held = hover && input.isMouseDown(MouseButton.LEFT);
         gui.rounded(rect, Theme.RADIUS, held ? Theme.PRESSED : hover ? Theme.HOVER : Theme.SECTION);
         gui.roundedOutline(rect, Theme.RADIUS, 1f, Theme.FIELD_BORDER);
-        textCentered(fit(label, rect.width() - 8f), rect, Theme.TEXT);
+        if (icon == null) {
+            textCentered(fit(label, rect.width() - 8f), rect, Theme.TEXT);
+        } else {
+            float slot = Theme.ICON_SIZE + 5f;
+            String fitted = fit(label, rect.width() - slot - 10f);
+            float x = rect.centerX() - (width(fitted) + slot) * 0.5f;
+            icon.drawInRow(this, x, rect, iconColor);
+            textIn(fitted, rect, x + slot, hover ? Theme.TEXT_BRIGHT : Theme.TEXT);
+        }
         return clicked(id, rect);
     }
 
     boolean primaryButton(String id, String label, Rect rect) {
         boolean hover = hover(rect);
-        Color fill = hover ? Theme.ACCENT.lerp(Color.WHITE, 0.12f) : Theme.ACCENT;
+        boolean held = hover && input.isMouseDown(MouseButton.LEFT);
+        Color fill = held ? Theme.ACCENT.lerp(Theme.ACCENT_INK, 0.14f)
+                : hover ? Theme.ACCENT.lerp(Color.WHITE, 0.12f) : Theme.ACCENT;
         gui.rounded(rect, Theme.RADIUS, fill);
-        textCentered(fit(label, rect.width() - 8f), rect, Theme.TEXT_BRIGHT);
+        textCentered(fit(label, rect.width() - 8f), rect, Theme.ACCENT_INK);
         return clicked(id, rect);
     }
 
@@ -365,12 +385,15 @@ final class Ui {
     boolean iconButton(String id, Icon icon, Rect rect, String tooltip, boolean on, Color color) {
         boolean hover = hover(rect);
         if (on) {
-            gui.rounded(rect, Theme.RADIUS, Theme.ACCENT_DIM);
+            gui.rounded(rect, Theme.RADIUS, Theme.CONTROL_ACTIVE);
+            gui.roundedOutline(rect, Theme.RADIUS, 1f, Theme.ACCENT.withAlpha(0.5f));
         } else if (hover) {
             gui.rounded(rect, Theme.RADIUS, Theme.HOVER);
         }
-        float size = Math.min(rect.width(), rect.height()) * 0.62f;
-        icon.draw(gui, rect.centerX() - size * 0.5f, rect.centerY() - size * 0.5f, size, on ? Theme.TEXT_BRIGHT : color);
+        float size = Math.min(Theme.ICON_SIZE, Math.min(rect.width(), rect.height()) - 4f);
+        if (size > 0f) {
+            icon.drawCentered(this, rect, size, on ? Theme.ACCENT : color);
+        }
         if (tooltip != null) {
             tooltip(id, rect, tooltip);
         }
@@ -381,7 +404,7 @@ final class Ui {
     boolean flatButton(String id, String label, Rect rect, boolean on) {
         boolean hover = hover(rect);
         if (on) {
-            gui.rounded(rect, Theme.RADIUS, Theme.ACCENT_DIM);
+            gui.rounded(rect, Theme.RADIUS, Theme.CONTROL_ACTIVE);
         } else if (hover) {
             gui.rounded(rect, Theme.RADIUS, Theme.HOVER);
         }
@@ -393,11 +416,10 @@ final class Ui {
         float size = Math.min(rect.height(), 16f);
         Rect box = new Rect(rect.x(), rect.centerY() - size * 0.5f, size, size);
         boolean hover = hover(rect);
-        gui.rounded(box, 3f, value ? Theme.ACCENT : hover ? Theme.HOVER : Theme.FIELD);
-        if (!value) {
-            gui.roundedOutline(box, 3f, 1f, hover ? Theme.ACCENT : Theme.FIELD_BORDER);
-        } else {
-            Icon.CHECK.draw(gui, box.x() + 1f, box.y() + 1f, size - 2f, Theme.TEXT_BRIGHT);
+        gui.rounded(box, 3f, value ? Theme.CONTROL_ACTIVE : hover ? Theme.HOVER : Theme.FIELD);
+        gui.roundedOutline(box, 3f, 1f, hover ? Theme.ACCENT : Theme.FIELD_BORDER);
+        if (value) {
+            Icon.CHECK.drawCentered(this, box, Math.min(size, Theme.SMALL_ICON_SIZE), Theme.ACCENT);
         }
         return clicked(id, rect) != value;
     }
@@ -482,6 +504,24 @@ final class Ui {
         float scale = Theme.TEXT_SCALE * widgetScale;
         Typeface face = mono ? Typeface.MONO : Typeface.BODY;
         float padX = (search ? 22f : 6f) * widgetScale;
+        String shownValue = id.equals(editId) ? edit.value() : value;
+        boolean hasClear = search && shownValue != null && !shownValue.isEmpty() && rect.width() > 50f * widgetScale;
+        float clearSize = 16f * widgetScale;
+        Rect clearRect = hasClear
+                ? new Rect(rect.x() + rect.width() - clearSize - 3f * widgetScale, rect.centerY() - clearSize * 0.5f,
+                        clearSize, clearSize)
+                : null;
+        if (clearRect != null && pressed(clearRect) && !outsideClick) {
+            if (id.equals(editId)) {
+                edit.text.setLength(0);
+                edit.caret = 0;
+                edit.anchor = 0;
+                edit.scroll = 0f;
+            }
+            set.accept("");
+            return;
+        }
+        float padRight = (hasClear ? clearSize + 6f * widgetScale : 6f * widgetScale);
         float textX = rect.x() + padX;
         float textY = rect.centerY() - gui.textHeight(scale) * 0.5f;
         boolean editingNow = id.equals(editId);
@@ -541,13 +581,13 @@ final class Ui {
         gui.rounded(rect, Theme.RADIUS, Theme.FIELD);
         gui.roundedOutline(rect, Theme.RADIUS, 1f, editingNow ? Theme.ACCENT : hover ? Theme.TEXT_DISABLED : Theme.FIELD_BORDER);
         if (search) {
-            Icon.SEARCH.draw(gui, rect.x() + 5f, rect.centerY() - 7f, 14f, Theme.TEXT_MUTED);
+            Icon.SEARCH.drawInRow(this, rect.x() + 5f, rect, Theme.SMALL_ICON_SIZE, Theme.TEXT_MUTED);
         }
-        gui.pushClip(new Rect(rect.x() + 2f, rect.y(), rect.width() - 4f, rect.height()));
+        gui.pushClip(new Rect(rect.x() + 2f, rect.y(), Math.max(0f, rect.width() - padRight), rect.height()));
         if (editingNow) {
             String text = edit.value();
             float caretX = gui.textWidth(text.substring(0, edit.caret), scale, face);
-            float visible = rect.width() - padX - 6f;
+            float visible = rect.width() - padX - padRight;
             if (caretX - edit.scroll > visible) {
                 edit.scroll = caretX - visible;
             } else if (caretX - edit.scroll < 0f) {
@@ -568,9 +608,17 @@ final class Ui {
                 gui.text(placeholder, textX, textY, scale, Theme.TEXT_DISABLED, face);
             }
         } else {
-            gui.text(fit(value, rect.width() - padX - 6f, scale), textX, textY, scale, Theme.TEXT, face);
+            gui.text(fit(value, rect.width() - padX - padRight, scale, face), textX, textY, scale, Theme.TEXT, face);
         }
         gui.popClip();
+        if (clearRect != null) {
+            boolean clearHover = hover(clearRect);
+            if (clearHover) {
+                cursor(Window.CursorShape.HAND);
+                gui.rounded(clearRect, 3f, Theme.HOVER);
+            }
+            Icon.CLOSE.drawCentered(this, clearRect, 11f * widgetScale, clearHover ? Theme.TEXT_BRIGHT : Theme.TEXT_MUTED);
+        }
     }
 
     private int caretAt(LineEdit edit, float textX, float scale, Typeface face) {
@@ -770,6 +818,9 @@ final class Ui {
             float t = (mouseY() - scrollbarGrab - track.y()) / Math.max(1f, track.height() - thumbHeight);
             scrolls.put(id, Math.clamp(t, 0f, 1f) * max);
         }
+        if (hover || id.equals(scrollbarDrag)) {
+            gui.rounded(track, 3f, Theme.FIELD.withAlpha(0.55f));
+        }
         gui.rounded(thumb, 3f, id.equals(scrollbarDrag) ? Theme.TEXT_MUTED : hover ? Theme.TEXT_DISABLED : Theme.DIVIDER);
     }
 
@@ -874,7 +925,7 @@ final class Ui {
         gui.rounded(box, 4f, Theme.POPUP.withAlpha(0.92f));
         gui.roundedOutline(box, 4f, 1f, Theme.ACCENT);
         if (dragIcon != null) {
-            dragIcon.draw(gui, box.x() + 6f, box.y() + 4f, 16f, Theme.TEXT);
+            dragIcon.draw(this, box.x() + 6f, box.y() + 4f, 16f, Theme.TEXT);
         }
         gui.text(dragLabel, box.x() + 26f, box.centerY() - gui.textHeight(Theme.SMALL_SCALE) * 0.5f, Theme.SMALL_SCALE,
                 Theme.TEXT_BRIGHT);
@@ -963,32 +1014,38 @@ final class Ui {
         textIn(fit(current, rect.width() - 26f * widgetScale, textScale), rect, rect.x() + 6f * widgetScale, textScale, Theme.TEXT);
         gui.popClip();
         float chevron = 12f * widgetScale;
-        Icon.CHEVRON_DOWN.draw(gui, rect.x() + rect.width() - 18f * widgetScale, rect.centerY() - chevron * 0.5f, chevron,
+        Icon.CHEVRON_DOWN.draw(this, rect.x() + rect.width() - 18f * widgetScale, rect.centerY() - chevron * 0.5f, chevron,
                 Theme.TEXT_MUTED);
-        if (clicked(id, rect)) {
+        if (clicked(id, rect) && !options.isEmpty()) {
             if (open) {
                 closePopup(id);
             } else {
                 float width = rect.width();
                 for (String option : options) {
-                    width = Math.max(width, width(option) + 32f);
+                    width = Math.max(width, width(option) + 46f);
                 }
                 float popupWidth = width;
+                boolean scrolls = options.size() > 14;
                 openPopup(id, rect.x(), rect.y() + rect.height() + 2f, (ui, x, y) -> {
                     float visible = Math.min(options.size(), 14) * Theme.ROW + 8f;
                     Rect box = ui.popupBox(x, y, popupWidth, visible);
                     Rect list = new Rect(box.x() + 4f, box.y() + 4f, box.width() - 8f, box.height() - 8f);
+                    float rowWidth = list.width() - (scrolls ? 10f : 0f);
                     float scroll = ui.beginScroll(id + ":list", list, options.size() * Theme.ROW);
                     for (int i = 0; i < options.size(); i++) {
-                        Rect row = new Rect(list.x(), list.y() + i * Theme.ROW - scroll, list.width(), Theme.ROW);
+                        Rect row = new Rect(list.x(), list.y() + i * Theme.ROW - scroll, rowWidth, Theme.ROW);
                         if (row.y() + row.height() < list.y() || row.y() > list.y() + list.height()) {
                             continue;
                         }
                         boolean selected = options.get(i).equals(current);
-                        if (ui.hover(row) || selected) {
-                            ui.gui.rounded(row, 3f, ui.hover(row) ? Theme.ACCENT_DIM : Theme.HOVER);
+                        boolean rowHover = ui.hover(row);
+                        if (rowHover || selected) {
+                            ui.gui.rounded(row, 3f, rowHover ? Theme.ACCENT_DIM : Theme.HOVER);
                         }
-                        ui.textIn(options.get(i), row, row.x() + 8f, Theme.TEXT);
+                        if (selected) {
+                            Icon.CHECK.drawInRow(ui, row.x() + 6f, row, Theme.SMALL_ICON_SIZE, Theme.ACCENT);
+                        }
+                        ui.textIn(options.get(i), row, row.x() + 24f, selected ? Theme.TEXT_BRIGHT : Theme.TEXT);
                         if (ui.clicked(id + ":" + i, row)) {
                             choose.accept(i);
                             ui.endScroll(id + ":list", list, options.size() * Theme.ROW);
@@ -1021,8 +1078,8 @@ final class Ui {
         gui.rect(rect, Theme.PANEL_HEADER);
         float x = rect.x() + Theme.PAD;
         if (icon != null) {
-            icon.draw(gui, x, rect.centerY() - 7f, 14f, Theme.TEXT_MUTED);
-            x += 20f;
+            icon.drawInRow(this, x, rect, Theme.MENU_ICON);
+            x += Theme.ICON_SIZE + 5f;
         }
         textIn(title, rect, x, Theme.TEXT);
         hline(rect.x(), rect.y() + rect.height() - 1f, rect.width(), Theme.BORDER);

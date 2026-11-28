@@ -54,11 +54,19 @@ final class HierarchyPanel {
         Rect header = new Rect(area.x(), area.y(), area.width(), 30f);
         ui.fill(header, Theme.PANEL_HEADER);
         ui.hline(header.x(), header.y() + header.height() - 1f, header.width(), Theme.BORDER);
-        Rect add = new Rect(header.x() + 4f, header.y() + 4f, 30f, 22f);
-        if (ui.iconButton("hierarchyAdd", Icon.PLUS, add, "Create an entity", false)) {
+        Icon.HIERARCHY.drawInRow(ui, header.x() + 8f, header, Theme.MENU_ICON);
+        ui.tooltip("hierarchy", new Rect(header.x(), header.y(), 30f, header.height()), "Hierarchy");
+        float side = Theme.CONTROL_SIZE;
+        Rect add = new Rect(header.x() + header.width() - side - 4f, header.centerY() - side * 0.5f, side, side);
+        if (ui.iconButton("hierarchyAdd", Icon.PLUS, add, "Create an entity", false, Theme.MENU_ICON)) {
             Menu.open(ui, "hierarchyCreate", add.x(), add.y() + add.height() + 2f, studio::createMenuItems);
         }
-        filter = ui.searchField("hierarchySearch", new Rect(add.x() + 36f, header.y() + 4f, header.width() - 46f, 22f),
+        float searchX = header.x() + 32f;
+        if (header.width() >= 320f) {
+            ui.textIn("Hierarchy", header, searchX, Theme.TEXT);
+            searchX += ui.width("Hierarchy") + 12f;
+        }
+        filter = ui.searchField("hierarchySearch", new Rect(searchX, header.y() + 4f, add.x() - searchX - 4f, 22f),
                 filter, "Search");
         if (doc == null) {
             return;
@@ -78,11 +86,16 @@ final class HierarchyPanel {
         Rect sceneRow = new Rect(list.x(), y, list.width(), rowHeight);
         boolean sceneSelected = doc.selection.isEmpty() && studio.inspectingScene();
         if (sceneSelected) {
-            ui.fill(sceneRow, Theme.SELECTION_INACTIVE);
+            boolean focused = studio.focus() == StudioScene.Focus.HIERARCHY;
+            ui.fill(sceneRow, focused ? Theme.SELECTION : Theme.SELECTION_INACTIVE);
+            if (focused) {
+                ui.gui.rect(sceneRow.x() + 1f, sceneRow.y() + 3f, 2f, sceneRow.height() - 6f, Theme.ACCENT);
+            }
         } else if (ui.hover(sceneRow)) {
             ui.fill(sceneRow, Theme.HOVER);
         }
-        Icon.SCENE.draw(ui.gui, sceneRow.x() + 8f, sceneRow.centerY() - 8f, 16f, Theme.TEXT_MUTED);
+        Icon.SCENE.drawInRow(ui, sceneRow.x() + 8f, sceneRow,
+                sceneSelected ? Theme.TEXT_BRIGHT : Theme.MENU_ICON);
         ui.textIn(doc.name() + (doc.dirty() ? " *" : ""), sceneRow, sceneRow.x() + 30f, Theme.TEXT_BRIGHT);
         if (ui.pressed(sceneRow)) {
             doc.select(null);
@@ -138,7 +151,11 @@ final class HierarchyPanel {
         boolean selected = doc.isSelected(entity);
         boolean hover = ui.hover(r);
         if (selected) {
-            ui.fill(r, studio.focus() == StudioScene.Focus.HIERARCHY ? Theme.SELECTION : Theme.SELECTION_INACTIVE);
+            boolean focused = studio.focus() == StudioScene.Focus.HIERARCHY;
+            ui.fill(r, focused ? Theme.SELECTION : Theme.SELECTION_INACTIVE);
+            if (focused) {
+                ui.gui.rect(r.x() + 1f, r.y() + 3f, 2f, r.height() - 6f, Theme.ACCENT);
+            }
         } else if (hover) {
             ui.fill(r, Theme.HOVER);
         }
@@ -146,7 +163,7 @@ final class HierarchyPanel {
         if (!entity.children().isEmpty() && filter.isEmpty()) {
             Rect arrow = new Rect(x - 2f, r.y(), 18f, r.height());
             boolean open = !collapsed.contains(entity);
-            (open ? Icon.CHEVRON_DOWN : Icon.CHEVRON_RIGHT).draw(ui.gui, arrow.x() + 2f, r.centerY() - 7f, 14f, Theme.TEXT_MUTED);
+            (open ? Icon.CHEVRON_DOWN : Icon.CHEVRON_RIGHT).drawCentered(ui, arrow, Theme.SMALL_ICON_SIZE, Theme.TEXT_MUTED);
             if (ui.pressed(arrow)) {
                 if (open) {
                     collapsed.add(entity);
@@ -158,7 +175,15 @@ final class HierarchyPanel {
         }
         x += 18f;
         Color tint = entity.isActive() ? Theme.TEXT : Theme.TEXT_DISABLED;
-        EntityBounds.iconOf(entity).draw(ui.gui, x, r.centerY() - 8f, 16f, entity.isActive() ? Theme.TEXT_MUTED : Theme.TEXT_DISABLED);
+        Icon icon = EntityBounds.iconOf(entity);
+        Color iconTint = switch (icon) {
+            case CAMERA -> Theme.ACCENT;
+            case LIGHT -> Theme.WARNING;
+            case SHAPE, MODEL, GEOMETRY -> AssetKind.MODEL.tint();
+            case SPRITE, IMAGE -> AssetKind.IMAGE.tint();
+            default -> Theme.MENU_ICON;
+        };
+        icon.drawInRow(ui, x, r, entity.isActive() ? iconTint : Theme.TEXT_DISABLED);
         x += 22f;
 
         String renameId = "rename:" + System.identityHashCode(entity);

@@ -53,7 +53,7 @@ final class PrefabPicker {
                 if (u.hover(row)) {
                     u.gui.rounded(row, 3f, Theme.ACCENT_DIM);
                 }
-                Icon.MODEL.draw(u.gui, row.x() + 6f, row.centerY() - 7f, 14f, Theme.TEXT_MUTED);
+                Icon.MODEL.drawInRow(u, row.x() + 6f, row, Theme.TEXT_MUTED);
                 String category = prefab.category() == null ? "" : prefab.category();
                 float categoryWidth = Math.min(row.width() * 0.4f, u.width(category, Theme.SMALL_SCALE) + 8f);
                 u.textIn(u.fit(label(prefab), row.width() - 34f - categoryWidth), row, row.x() + 26f, Theme.TEXT);

@@ -552,21 +552,21 @@ final class CodeEditor {
     private List<Menu.Item> contextMenu(CodeDocument doc) {
         Ui ui = studio.ui;
         List<Menu.Item> items = new ArrayList<>();
-        items.add(new Menu.Command("Cut", () -> cut(ui, doc)));
-        items.add(new Menu.Command("Copy", () -> copy(ui, doc)));
-        items.add(new Menu.Command("Paste", () -> paste(ui, doc)));
+        items.add(new Menu.Command(Icon.CUT, "Cut", () -> cut(ui, doc)));
+        items.add(new Menu.Command(Icon.COPY, "Copy", () -> copy(ui, doc)));
+        items.add(new Menu.Command(Icon.PASTE, "Paste", () -> paste(ui, doc)));
         items.add(Menu.SEPARATOR);
-        items.add(new Menu.Command("Select All", doc::selectAll));
-        items.add(new Menu.Command("Toggle Comment", () -> {
+        items.add(new Menu.Command(Icon.CHECK, "Select All", doc::selectAll));
+        items.add(new Menu.Command(Icon.SCRIPT, "Toggle Comment", () -> {
             doc.beginEdit("other");
             toggleComment(doc);
         }));
-        items.add(new Menu.Command("Find", () -> {
+        items.add(new Menu.Command(Icon.SEARCH, "Find", () -> {
             findOpen = true;
             ui.focus("codeFind");
         }));
         items.add(Menu.SEPARATOR);
-        items.add(new Menu.Command("Save", () -> studio.saveCode(doc)));
+        items.add(new Menu.Command(Icon.SAVE, "Save", () -> studio.saveCode(doc)));
         return items;
     }
 

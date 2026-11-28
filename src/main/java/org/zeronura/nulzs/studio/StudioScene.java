@@ -4,6 +4,8 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.zeronura.nulzs.Window;
 import org.zeronura.nulzs.core.Engine;
+import org.zeronura.nulzs.core.Branding;
+import org.zeronura.nulzs.render.Texture;
 import org.zeronura.nulzs.data.Json;
 import org.zeronura.nulzs.graphics2d.CameraView2D;
 import org.zeronura.nulzs.graphics2d.Color;
@@ -28,13 +30,13 @@ import org.zeronura.nulzs.scene.SceneFile;
 import org.zeronura.nulzs.scene.SceneHost;
 import org.zeronura.nulzs.scene.SceneSettings;
 import org.zeronura.nulzs.ui.Rect;
+import org.zeronura.nulzs.studio.StudioPrefs.Tray;
 
 import javax.lang.model.SourceVersion;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -44,8 +46,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.stream.Stream;
 
 /**
- * The editor's window: a menu bar and toolbar along the top; the Hierarchy on the left, the Inspector on the right; in
- * the middle the Scene view, the Connections graph and open scripts as tabs; the Project panel and Console along the
+ * The editor's window: a menu bar and toolbar along the top; the Hierarchy and Inspector docked on the right; in
+ * the middle the Scene view, the Connections graph and open scripts as tabs; the developer trays along the
  * bottom; and a status bar. Every divider can be dragged, and every panel hidden from the View menu.
  *
  * <p>It edits one scene of one project at a time. Scenes are files in the project's {@code assets/scenes}; scripts are
@@ -56,7 +58,7 @@ import java.util.stream.Stream;
 final class StudioScene extends Scene {
 
     /** Which part of the editor has the keyboard: where shortcuts like Delete and Ctrl+C go. */
-    enum Focus { VIEWPORT, HIERARCHY, INSPECTOR, PROJECT, CODE, GRAPH, CONSOLE, SHADER, GEOMETRY, SPRITE, PRESETS, RIG }
+    enum Focus { VIEWPORT, HIERARCHY, INSPECTOR, PROJECT, CODE, GRAPH, CONSOLE, PERFORMANCE, SHADER, GEOMETRY, SPRITE, PRESETS, RIG }
 
     private static final Object SCENE_TAB = "scene";
     private static final Object RIG_TAB = "rig";
@@ -74,6 +76,7 @@ final class StudioScene extends Scene {
     final ComponentCatalog catalog;
     private final Path engineRoot = Path.of("").toAbsolutePath();
 
+    private Texture brandBadge;
     Ui ui;
     ViewportPanel viewport;
     HierarchyPanel hierarchy;
@@ -109,11 +112,12 @@ final class StudioScene extends Scene {
     private SceneDocument doc;
     private final List<CodeDocument> codeDocs = new ArrayList<>();
     private Object centerTab = SCENE_TAB;
-    private boolean bottomShowsConsole;
+    private final PerformanceTray performance = new PerformanceTray();
     private Focus focus = Focus.VIEWPORT;
     private Path selectedAsset;
     private boolean inspectScene = true;
     private TransformGizmo.Mode tool = TransformGizmo.Mode.MOVE;
+    private boolean selectionMode = true;
 
     private boolean playing;
     private boolean paused;
@@ -136,23 +140,22 @@ final class StudioScene extends Scene {
     // Layout, worked out each frame before the scene is drawn.
     private Rect menuBar;
     private Rect toolbar;
-    private Rect left;
+    private Rect hierarchyArea;
+    private Rect sideDock;
     private Rect right;
     private Rect center;
     private Rect bottom;
     private Rect statusBar;
     private String splitterDrag;
 
-    private List<Menu.Item> fileMenu;
-    private List<Menu.Item> editMenu;
-    private List<Menu.Item> createMenu;
-    private List<Menu.Item> assetsMenu;
-    private List<Menu.Item> viewMenu;
-    private List<Menu.Item> toolsMenu;
-    private List<Menu.Item> buildMenu;
-    private List<Menu.Item> debugMenu;
-    private List<Menu.Item> optionsMenu;
-    private List<Menu.Item> helpMenu;
+    private record TopMenu(String title, Icon icon, List<Menu.Item> items) {
+        String id() {
+            return "menu:" + title;
+        }
+    }
+
+    private List<TopMenu> topMenus;
+    private TopMenu allMenus;
     private final List<Menu.Command> shortcuts = new ArrayList<>();
 
     StudioScene(ProjectInfo project, StudioPrefs prefs) {
@@ -174,6 +177,23 @@ final class StudioScene extends Scene {
 
     float uiScale() {
         return Gui.uiScale(engine().width(), engine().height());
+    }
+
+    private void applyInterfaceScale() {
+        int width = engine().width();
+        int height = engine().height();
+        if (width > 0 && height > 0) {
+            Gui.setFixedScale(interfaceScale(width, height, engine().window().contentScale(), prefs.uiScale));
+        }
+    }
+
+    static float interfaceScale(int width, int height, float displayScale, float override) {
+        // Keep standard-DPI text readable and use a denser layout on high-DPI displays.
+        float nativeScale = 1f + 0.6f * (Math.max(1f, displayScale) - 1f);
+        float preferred = Float.isNaN(override) ? nativeScale : override;
+        // Compact windows can shrink the UI to keep the toolbar and panels usable.
+        float fit = Math.min(width / 1240f, height / 700f);
+        return Math.max(0.5f, Math.min(preferred, fit));
     }
 
     boolean playing() {
@@ -252,6 +272,15 @@ final class StudioScene extends Scene {
         return root.relativize(absolute).toString().replace('\\', '/');
     }
 
+    String spriteImageReference(String path) {
+        try {
+            return engine().assets().trackTexture(path == null ? "" : path.trim());
+        } catch (IOException | IllegalArgumentException e) {
+            status("Could not assign a texture ID: " + e.getMessage(), true);
+            return path;
+        }
+    }
+
     /** A path as short as it can be shown: from the engine folder. */
     String displayPath(Path file) {
         Path absolute = file.toAbsolutePath().normalize();
@@ -279,6 +308,7 @@ final class StudioScene extends Scene {
     protected void onStart() {
         setBackgroundColor(Theme.WINDOW);
         console.captureSystemStreams();
+        brandBadge = Branding.loadBadge();
         ui = new Ui(engine().gui(), input());
         viewport = new ViewportPanel(this);
         hierarchy = new HierarchyPanel(this);
@@ -342,6 +372,8 @@ final class StudioScene extends Scene {
 
     @Override
     protected void onExit() {
+        ui.icons.delete();
+        if (brandBadge != null) brandBadge.delete();
         stopPlaying();
         if (doc != null) {
             doc.dispose();
@@ -398,6 +430,7 @@ final class StudioScene extends Scene {
 
     @Override
     protected void onUpdate(float dt) {
+        performance.frame(System.nanoTime());
         for (Runnable task; (task = mainThread.poll()) != null; ) {
             task.run();
         }
@@ -417,6 +450,7 @@ final class StudioScene extends Scene {
             }
         }
         guardWindowClose();
+        applyInterfaceScale();
         layout();
         if (playing && doc != null) {
             stepPlay(dt);
@@ -556,35 +590,43 @@ final class StudioScene extends Scene {
         float top = Theme.MENU_BAR_HEIGHT + Theme.TOOLBAR_HEIGHT;
         float statusY = height - Theme.STATUS_HEIGHT;
         statusBar = new Rect(0f, statusY, width, Theme.STATUS_HEIGHT);
-        prefs.rightWidth = Math.clamp(prefs.rightWidth, 220f, Math.max(220f, width * 0.5f));
-        prefs.leftWidth = Math.clamp(prefs.leftWidth, 160f, Math.max(160f, width * 0.4f));
-        prefs.bottomHeight = Math.clamp(prefs.bottomHeight, 120f, Math.max(120f, (statusY - top) * 0.75f));
-        float rightW = prefs.inspectorVisible ? prefs.rightWidth : 0f;
-        right = new Rect(width - rightW, top, rightW, statusY - top);
-        float bottomH = prefs.bottomVisible ? prefs.bottomHeight : 0f;
-        bottom = new Rect(0f, statusY - bottomH, width - rightW, bottomH);
-        float leftW = prefs.hierarchyVisible ? prefs.leftWidth : 0f;
-        left = new Rect(0f, top, leftW, statusY - bottomH - top);
-        center = new Rect(leftW, top, width - rightW - leftW, statusY - bottomH - top);
-        Rect content = new Rect(center.x(), center.y() + Theme.TAB_HEIGHT + 30f, center.width(),
-                center.height() - Theme.TAB_HEIGHT - 30f);
-        viewport.layout(content);
+        boolean dockVisible = prefs.hierarchyVisible || prefs.inspectorVisible;
+        float sideWidth = dockVisible ? Math.clamp(prefs.rightWidth, 220f, Math.max(220f, width * 0.45f)) : 0f;
+        float sideHeight = Math.max(0f, statusY - top);
+        sideDock = new Rect(width - sideWidth, top, sideWidth, sideHeight);
+        float hierarchyHeight = 0f;
+        if (prefs.hierarchyVisible) {
+            hierarchyHeight = prefs.inspectorVisible
+                    ? Math.clamp(prefs.hierarchyHeight, Math.min(110f, sideHeight * 0.5f),
+                            Math.max(sideHeight * 0.5f, sideHeight - 170f))
+                    : sideHeight;
+        }
+        hierarchyArea = new Rect(sideDock.x(), top, sideWidth, hierarchyHeight);
+        right = new Rect(sideDock.x(), top + hierarchyHeight, sideWidth, sideHeight - hierarchyHeight);
+        float availableHeight = sideHeight - Theme.TAB_HEIGHT - ViewportPanel.HEADER_HEIGHT;
+        float bottomH = prefs.bottomVisible
+                ? Math.clamp(prefs.bottomHeight, 120f, Math.max(120f, availableHeight - 300f)) : Theme.TAB_HEIGHT;
+        bottom = new Rect(0f, statusY - bottomH, sideDock.x(), bottomH);
+        center = new Rect(0f, top, sideDock.x(), sideHeight - bottomH);
+        float headers = Theme.TAB_HEIGHT + ViewportPanel.HEADER_HEIGHT;
+        viewport.layout(new Rect(center.x(), center.y() + headers, center.width(), center.height() - headers));
     }
 
     private void splitters() {
         if (ui.modal()) {
             return;
         }
-        if (prefs.hierarchyVisible) {
-            splitter("left", new Rect(left.x() + left.width() - 3f, left.y(), 6f, left.height()), true,
-                    d -> prefs.leftWidth += d);
+        if (sideDock.width() > 0f) {
+            splitter("dock", new Rect(sideDock.x() - 3f, sideDock.y(), 6f, sideDock.height()), true,
+                    d -> prefs.rightWidth = sideDock.width() - d);
         }
-        if (prefs.inspectorVisible) {
-            splitter("right", new Rect(right.x() - 3f, right.y(), 6f, right.height()), true, d -> prefs.rightWidth -= d);
+        if (prefs.hierarchyVisible && prefs.inspectorVisible) {
+            splitter("dockPanels", new Rect(sideDock.x() + 3f, right.y() - 3f, sideDock.width() - 3f, 6f), false,
+                    d -> prefs.hierarchyHeight = hierarchyArea.height() + d);
         }
         if (prefs.bottomVisible) {
             splitter("bottom", new Rect(bottom.x(), bottom.y() - 3f, bottom.width(), 6f), false,
-                    d -> prefs.bottomHeight -= d);
+                    d -> prefs.bottomHeight = bottom.height() - d);
         }
         if (splitterDrag != null && !ui.input.isMouseDown(MouseButton.LEFT)) {
             splitterDrag = null;
@@ -614,50 +656,55 @@ final class StudioScene extends Scene {
 
     private void drawMenuBar() {
         ui.fill(menuBar, Theme.MENU_BAR);
-        float x = 8f;
-        Icon.SHAPE.draw(ui.gui, x, menuBar.centerY() - 8f, 16f, Theme.ACCENT);
-        x += 24f;
-        String[] titles = {"File", "Edit", "Create", "Assets", "View", "Tools", "Build", "Debug", "Options", "Help"};
-        List<List<Menu.Item>> menus = List.of(fileMenu, editMenu, createMenu, assetsMenu, viewMenu, toolsMenu, buildMenu,
-                debugMenu, optionsMenu, helpMenu);
-        boolean anyOpen = false;
-        for (String title : titles) {
-            anyOpen |= ui.popupOpen("menu:" + title);
+        Rect brand = new Rect(5f, menuBar.centerY() - 13f, 26f, 26f);
+        if (brandBadge != null) ui.gui.image(brandBadge, brand, Color.WHITE);
+        ui.vline(35f, brand.y() + 2f, brand.height() - 4f, Theme.DIVIDER);
+
+        float x = 41f;
+        float menuWidth = 0f;
+        for (TopMenu menu : topMenus) {
+            menuWidth += ui.width(menu.title()) + 18f;
         }
-        for (int i = 0; i < titles.length; i++) {
-            String id = "menu:" + titles[i];
-            float w = ui.width(titles[i]) + 20f;
-            Rect r = new Rect(x, menuBar.y() + 2f, w, menuBar.height() - 4f);
+        boolean compact = x + menuWidth + 6f > menuBar.width();
+        List<TopMenu> visibleMenus = compact ? List.of(allMenus) : topMenus;
+        boolean anyOpen = visibleMenus.stream().anyMatch(menu -> ui.popupOpen(menu.id()));
+        for (TopMenu menu : visibleMenus) {
+            String id = menu.id();
+            float width = ui.width(menu.title()) + 16f;
+            Rect r = new Rect(x, menuBar.y() + 2f, width, menuBar.height() - 4f);
             boolean open = ui.popupOpen(id);
             boolean hover = ui.hover(r);
-            if (open) {
-                ui.gui.rounded(r, 3f, Theme.ACCENT_DIM);
-            } else if (hover) {
-                ui.gui.rounded(r, 3f, Theme.HOVER);
+            if (open || hover) {
+                ui.gui.rounded(r, Theme.RADIUS, Theme.HOVER);
             }
-            ui.textCentered(titles[i], r, open ? Theme.TEXT_BRIGHT : Theme.TEXT);
-            List<Menu.Item> items = menus.get(i);
+            if (open) {
+                ui.hline(r.x() + 6f, r.y() + r.height() - 2f, r.width() - 12f, Theme.ACCENT);
+            }
+            ui.textCentered(menu.title(), r, open || hover ? Theme.TEXT_BRIGHT : Theme.TEXT);
             if (ui.pressed(r)) {
                 ui.closePopups();
                 if (!open) {
-                    Menu.open(ui, id, r.x(), menuBar.y() + menuBar.height(), () -> items);
+                    Menu.open(ui, id, r.x(), menuBar.y() + menuBar.height(), menu::items);
                 }
             } else if (hover && anyOpen && !open) {
                 ui.closePopups();
-                Menu.open(ui, id, r.x(), menuBar.y() + menuBar.height(), () -> items);
+                Menu.open(ui, id, r.x(), menuBar.y() + menuBar.height(), menu::items);
             }
-            x += w + 2f;
+            x += width + 2f;
         }
         String name = project.name();
-        float w = ui.width(name) + 40f;
-        Rect badge = new Rect(menuBar.width() - w - 8f, menuBar.y() + 4f, w, menuBar.height() - 8f);
-        ui.gui.rounded(badge, 10f, Theme.SECTION);
-        Icon.FOLDER.draw(ui.gui, badge.x() + 9f, badge.centerY() - 7f, 14f, AssetKind.FOLDER.tint());
-        ui.textIn(name, badge, badge.x() + 28f, Theme.SMALL_SCALE, Theme.TEXT);
-        if (ui.clicked("projectBadge", badge)) {
-            openProjectDialog(false);
+        float badgeWidth = Math.min(172f, ui.width(name, Theme.SMALL_SCALE) + 18f);
+        if (x + badgeWidth + 8f <= menuBar.width()) {
+            Rect badge = new Rect(menuBar.width() - badgeWidth - 8f, menuBar.y() + 4f, badgeWidth, menuBar.height() - 8f);
+            if (ui.hover(badge)) {
+                ui.gui.rounded(badge, Theme.RADIUS, Theme.HOVER);
+            }
+            ui.textCentered(ui.fit(name, badgeWidth - 12f, Theme.SMALL_SCALE), badge, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+            if (ui.clicked("projectBadge", badge)) {
+                openProjectDialog(false);
+            }
+            ui.tooltip("projectBadge", badge, "Open another project");
         }
-        ui.tooltip("projectBadge", badge, "The project open now. Click to open another.");
         ui.hline(0f, menuBar.y() + menuBar.height() - 1f, menuBar.width(), Theme.BORDER);
     }
 
@@ -666,83 +713,36 @@ final class StudioScene extends Scene {
     private void drawToolbar() {
         ui.fill(toolbar, Theme.TOOLBAR);
         ui.hline(0f, toolbar.y() + toolbar.height() - 1f, toolbar.width(), Theme.BORDER);
-        float y = toolbar.y() + 5f;
-        float s = toolbar.height() - 10f;
-        float x = 8f;
-        Rect group = new Rect(x - 2f, y - 1f, s * 3f + 8f, s + 2f);
-        ui.gui.rounded(group, Theme.RADIUS, Theme.FIELD);
-        TransformGizmo.Mode[] modes = TransformGizmo.Mode.values();
-        Icon[] icons = {Icon.MOVE, Icon.ROTATE, Icon.SCALE};
-        String[] tips = {"Move (W)", "Rotate (E)", "Scale (R)"};
-        for (int i = 0; i < 3; i++) {
-            if (ui.iconButton("tool:" + i, icons[i], new Rect(x + i * (s + 2f), y, s, s), tips[i], tool == modes[i])) {
-                tool = modes[i];
-            }
-        }
-        x += s * 3f + 18f;
-        if (ui.iconButton("space", prefs.localSpace ? Icon.LOCAL : Icon.GLOBAL, new Rect(x, y, s, s),
-                prefs.localSpace ? "Local axes: the gizmo turns with the entity (X)" : "World axes (X)", false)) {
-            prefs.localSpace = !prefs.localSpace;
-        }
-        x += s + 4f;
-        if (ui.iconButton("snap", Icon.SNAP, new Rect(x, y, s, s),
-                "Snap to steps of " + Ui.format(prefs.moveSnap, false) + " m, " + Ui.format(prefs.rotateSnap, false)
-                        + " deg. Hold Ctrl to flip it while dragging.", prefs.snap)) {
-            prefs.snap = !prefs.snap;
-        }
-        x += s + 16f;
-        ui.vline(x, y + 4f, s - 8f, Theme.DIVIDER);
-        x += 12f;
-        if (ui.iconButton("toolPath", Icon.PATH, new Rect(x, y, s, s), "Path Tool: draw a road, path, wall or railing",
-                pathTool.drawing())) {
-            toggleTool(pathTool);
-        }
-        x += s + 4f;
-        if (ui.iconButton("toolShader", Icon.SHADER, new Rect(x, y, s, s), "Shader Tool: make a material from nodes",
-                shaderToolOpen())) {
-            openShaderTool();
-        }
-        x += s + 4f;
-        if (ui.iconButton("toolGeometry", Icon.GEOMETRY, new Rect(x, y, s, s), "Geometry Nodes Tool: make geometry from nodes",
-                geometryToolOpen())) {
-            openGeometryTool();
-        }
-        x += s + 4f;
-        if (ui.iconButton("toolTree", Icon.TREE, new Rect(x, y, s, s), "Tree Tool: plant a tree and draw its trunk",
-                treeTool.drawing())) {
-            toggleTool(treeTool);
-        }
-        x += s + 4f;
-        if (scene2D()) {
-            if (ui.iconButton("toolTileMap", Icon.TILEMAP, new Rect(x, y, s, s), "Tile Map Tool: paint tiles in layers",
-                    tileMapTool.drawing())) {
-                toggleTool(tileMapTool);
-            }
-        } else if (ui.iconButton("toolTerrain", Icon.TERRAIN, new Rect(x, y, s, s), "Terrain Tool: sculpt and paint the ground",
-                terrainTool.drawing())) {
-            toggleTool(terrainTool);
-        }
-        x += s + 4f;
-        if (ui.iconButton("toolSprite", Icon.PENCIL, new Rect(x, y, s, s), "Sprite Editor: paint a picture pixel by pixel",
-                centerTab == SPRITE_TAB)) {
-            openSpriteEditor();
-        }
-        x += s + 4f;
-        if (ui.iconButton("toolRig", Icon.SPRITE, new Rect(x, y, s, s), "Rig Tool: animate a layered painting (2.5D, Live2D-style)",
-                centerTab == RIG_TAB)) {
-            openRigTool();
-        }
-        x += s + 16f;
-        ui.vline(x, y + 4f, s - 8f, Theme.DIVIDER);
-        x += 12f;
-        if (ui.button("toolbarSave", "Save", new Rect(x, y + 2f, 64f, s - 4f))) {
+        float s = Theme.CONTROL_SIZE;
+        float y = toolbar.centerY() - s * 0.5f;
+        boolean gameRunning = gameRunner.running();
+        boolean busy = compiling || buildRunner.running();
+        String state = busy ? "Compiling" + ".".repeat(1 + (int) (ui.time() * 3) % 3)
+                : catalog.scanning() ? "Loading..." : "Compile";
+        float fullRunWidth = Math.max(ui.width("Run Game"), ui.width("Stop Game")) + Theme.ICON_SIZE + 18f;
+        float fullBuildWidth = ui.width("Compiling...") + Theme.ICON_SIZE + 18f;
+        float fullLeftEnd = 8f + 76f + 8f + 6f + 2f * s + 12f;
+        float fullRightStart = toolbar.width() - 8f - fullRunWidth - 6f - fullBuildWidth - 12f;
+        float playGroupWidth = s * 3f + 12f;
+        boolean compact = toolbar.width() < 560f || (fullRightStart - fullLeftEnd) < playGroupWidth + 16f;
+
+        Rect save = new Rect(8f, y, compact ? s : 76f, s);
+        if (toolbarAction("toolbarSave", Icon.SAVE, "Save", "Save (Ctrl+S)", save, Theme.MENU_ICON, compact)) {
             saveActive();
+        }
+
+        if (toolbar.width() >= 420f) {
+            float x = save.x() + save.width() + 8f;
+            ui.vline(x, toolbar.y() + 9f, toolbar.height() - 18f, Theme.DIVIDER);
+            historyButton("toolbarUndo", Icon.UNDO, "Undo (Ctrl+Z)", new Rect(x + 5f, y, s, s), canUndo(), this::undo);
+            historyButton("toolbarRedo", Icon.REDO, "Redo (Ctrl+Y)", new Rect(x + 6f + s, y, s, s), canRedo(), this::redo);
         }
 
         // Play, pause and step in the middle.
         float cx = toolbar.width() * 0.5f;
-        Rect playGroup = new Rect(cx - s * 1.5f - 6f, y - 1f, s * 3f + 12f, s + 2f);
+        Rect playGroup = new Rect(cx - s * 1.5f - 6f, y - 1f, playGroupWidth, s + 2f);
         ui.gui.rounded(playGroup, Theme.RADIUS, playing ? Theme.PLAYING_TINT : Theme.FIELD);
+        ui.gui.roundedOutline(playGroup, Theme.RADIUS, 1f, playing ? Theme.PLAY.withAlpha(0.45f) : Theme.FIELD_BORDER);
         Rect play = new Rect(cx - s * 1.5f - 2f, y, s, s);
         if (ui.iconButton("play", playing ? Icon.STOP : Icon.PLAY, play, playing ? "Stop (Ctrl+P)" : "Play the scene here (Ctrl+P)",
                 false, playing ? Theme.TEXT_BRIGHT : Theme.PLAY)) {
@@ -757,49 +757,144 @@ final class StudioScene extends Scene {
 
         // Building and running on the right.
         float rx = toolbar.width() - 8f;
-        float runWidth = 118f;
+        float runWidth = compact ? s : fullRunWidth;
         Rect run = new Rect(rx - runWidth, y, runWidth, s);
-        boolean gameRunning = gameRunner.running();
-        boolean hover = ui.hover(run);
-        ui.gui.rounded(run, Theme.RADIUS, gameRunning ? Theme.ERROR.scaled(0.55f).withAlpha(1f)
-                : hover ? Theme.PLAY.scaled(0.75f).withAlpha(1f) : Theme.PLAY.scaled(0.6f).withAlpha(1f));
-        (gameRunning ? Icon.STOP : Icon.RUN).draw(ui.gui, run.x() + 8f, run.centerY() - 8f, 16f, Theme.TEXT_BRIGHT);
-        ui.textIn(gameRunning ? "Stop Game" : "Run Game", run, run.x() + 30f, Theme.TEXT_BRIGHT);
-        ui.tooltip("runGame", run, gameRunning ? "Stop the game (Shift+F5)" : "Compile and run the game in its own window (F5)");
-        if (ui.clicked("runGame", run)) {
+        if (toolbarAction("runGame", gameRunning ? Icon.STOP : Icon.RUN, gameRunning ? "Stop Game" : "Run Game",
+                gameRunning ? "Stop the game (Shift+F5)" : "Compile and run the game in its own window (F5)",
+                run, gameRunning ? Theme.ERROR : Theme.PLAY, compact)) {
             if (gameRunning) {
                 gameRunner.stop();
             } else {
                 runGame(null);
             }
         }
-        rx -= runWidth + 8f;
-        Rect build = new Rect(rx - 116f, y, 116f, s);
-        boolean busy = compiling || buildRunner.running();
-        if (ui.iconButton("compile", Icon.HAMMER, new Rect(build.x(), y, s, s), "Compile scripts (Ctrl+B)", false,
-                busy ? Theme.WARNING : Theme.TEXT)) {
+        float buildWidth = compact ? s : fullBuildWidth;
+        Rect build = new Rect(run.x() - buildWidth - 6f, y, buildWidth, s);
+        if (toolbarAction("compile", Icon.HAMMER, state, "Compile scripts (Ctrl+B)", build,
+                busy ? Theme.WARNING : Theme.MENU_ICON, compact)) {
             compileScripts(null);
         }
-        String buildState = busy ? "Compiling" + ".".repeat(1 + (int) (ui.time() * 3) % 3) : catalog.scanning() ? "Loading..." : "Compile";
-        ui.textIn(buildState, build, build.x() + s + 4f, Theme.SMALL_SCALE, busy ? Theme.WARNING : Theme.TEXT_MUTED);
+    }
+
+    private void historyButton(String id, Icon icon, String name, Rect rect, boolean enabled, Runnable action) {
+        if (enabled) {
+            if (ui.iconButton(id, icon, rect, name, false)) action.run();
+        } else {
+            icon.drawCentered(ui, rect, Theme.ICON_SIZE, Theme.TEXT_DISABLED);
+            ui.tooltip(id, rect, name);
+        }
+    }
+
+    private boolean toolbarAction(String id, Icon icon, String label, String tooltip, Rect control, Color color, boolean compact) {
+        if (compact) {
+            return ui.iconButton(id, icon, control, tooltip, false, color);
+        }
+        ui.tooltip(id, control, tooltip);
+        return ui.button(id, icon, label, control, color);
+    }
+
+    /** The Scene view's left tool shelf. Its own strip keeps its input separate from the scene canvas. */
+    void drawViewportTools(Ui ui, Rect shelf) {
+        ui.fill(shelf, Theme.TOOLBAR);
+        ui.vline(shelf.x() + shelf.width() - 1f, shelf.y(), shelf.height(), Theme.BORDER);
+        if (doc == null || shelf.width() < 28f || shelf.height() < 28f) {
+            return;
+        }
+        float button = Theme.CONTROL_SIZE;
+        float row = button + 2f;
+        float x = shelf.centerX() - button * 0.5f;
+        float contentHeight = 13f * row + 26f;
+        boolean scrolls = contentHeight > shelf.height();
+        float scroll = scrolls ? ui.beginScroll("viewportTools", shelf, contentHeight) : 0f;
+        float y = shelf.y() + 5f - scroll;
+        if (ui.iconButton("viewportSelect", Icon.SELECT, new Rect(x, y, button, button), "Select or box-select",
+                selectionMode && drawingTool() == null)) {
+            finishTools();
+            selectionMode = true;
+        }
+        y += row;
+        TransformGizmo.Mode[] modes = TransformGizmo.Mode.values();
+        Icon[] icons = {Icon.MOVE, Icon.ROTATE, Icon.SCALE};
+        String[] tips = {"Move (W)", "Rotate (E)", "Scale (R)"};
+        for (int i = 0; i < modes.length; i++) {
+            if (ui.iconButton("tool:" + i, icons[i], new Rect(x, y, button, button), tips[i],
+                    !selectionMode && tool == modes[i] && drawingTool() == null)) {
+                finishTools();
+                setTool(modes[i]);
+            }
+            y += row;
+        }
+
+        ui.hline(x + 2f, y + 3f, button - 4f, Theme.DIVIDER);
+        y += 8f;
+        if (ui.iconButton("space", prefs.localSpace ? Icon.LOCAL : Icon.GLOBAL, new Rect(x, y, button, button),
+                prefs.localSpace ? "Local axes (X)" : "World axes (X)", prefs.localSpace)) {
+            toggleSpace();
+        }
+        y += row;
+        if (ui.iconButton("snap", Icon.SNAP, new Rect(x, y, button, button), "Snap while dragging", prefs.snap)) {
+            prefs.snap = !prefs.snap;
+        }
+        y += row;
+        ui.hline(x + 2f, y + 3f, button - 4f, Theme.DIVIDER);
+        y += 8f;
+
+        if (ui.iconButton("toolPath", Icon.PATH, new Rect(x, y, button, button), "Path Tool", pathTool.drawing(), AssetKind.MODEL.tint())) {
+            toggleTool(pathTool);
+        }
+        y += row;
+        if (ui.iconButton("toolShader", Icon.SHADER, new Rect(x, y, button, button), "Shader Tool", shaderToolOpen(), AssetKind.MATERIAL.tint())) {
+            openShaderTool();
+        }
+        y += row;
+        if (ui.iconButton("toolGeometry", Icon.GEOMETRY, new Rect(x, y, button, button), "Geometry Nodes Tool", geometryToolOpen(), AssetKind.GEOMETRY.tint())) {
+            openGeometryTool();
+        }
+        y += row;
+        if (ui.iconButton("toolTree", Icon.TREE, new Rect(x, y, button, button), "Tree Tool", treeTool.drawing(), AssetKind.PRESET.tint())) {
+            toggleTool(treeTool);
+        }
+        y += row;
+        SceneTool surface = scene2D() ? tileMapTool : terrainTool;
+        Icon surfaceIcon = scene2D() ? Icon.TILEMAP : Icon.TERRAIN;
+        if (ui.iconButton("toolSurface", surfaceIcon, new Rect(x, y, button, button), surface.name(), surface.drawing(), AssetKind.PRESET.tint())) {
+            toggleTool(surface);
+        }
+        y += row;
+        if (ui.iconButton("toolSprite", Icon.PENCIL, new Rect(x, y, button, button), "Sprite Editor", false, AssetKind.IMAGE.tint())) {
+            openSpriteEditor();
+        }
+        y += row;
+        if (ui.iconButton("toolRig", Icon.RIG, new Rect(x, y, button, button), "Rig Tool", false, AssetKind.SHADER.tint())) {
+            openRigTool();
+        }
+        if (scrolls) {
+            ui.endScroll("viewportTools", shelf, contentHeight);
+        }
+    }
+
+    boolean selectionMode() {
+        return selectionMode;
     }
 
     // --- Panels -------------------------------------------------------------------------------------------------
 
     private void drawPanels() {
-        if (prefs.hierarchyVisible && left.width() > 0f) {
-            ui.fill(left, Theme.PANEL);
-            guarded("Hierarchy", () -> hierarchy.draw(ui, left));
-            ui.vline(left.x() + left.width() - 1f, left.y(), left.height(), Theme.BORDER);
-        }
         guarded("center", this::drawCenter);
-        if (prefs.bottomVisible && bottom.height() > 0f) {
+        if (bottom.height() > 0f) {
             guarded("bottom", this::drawBottom);
         }
-        if (prefs.inspectorVisible && right.width() > 0f) {
+        if (prefs.hierarchyVisible && hierarchyArea.height() > 0f) {
+            ui.fill(hierarchyArea, Theme.PANEL);
+            guarded("Hierarchy", () -> hierarchy.draw(ui, hierarchyArea));
+            ui.hline(hierarchyArea.x(), hierarchyArea.y() + hierarchyArea.height() - 1f, hierarchyArea.width(), Theme.BORDER);
+        }
+        if (prefs.inspectorVisible && right.height() > 0f) {
             ui.fill(right, Theme.PANEL);
             guarded("Inspector", () -> inspector.draw(ui, right));
-            ui.vline(right.x(), right.y(), right.height(), Theme.BORDER);
+        }
+        if (sideDock.width() > 0f) {
+            ui.vline(sideDock.x(), sideDock.y(), sideDock.height(), Theme.BORDER);
         }
     }
 
@@ -827,85 +922,108 @@ final class StudioScene extends Scene {
         }
     }
 
+    private record CenterTab(String id, String label, Icon icon, boolean active, boolean closable,
+                             Runnable select, Runnable close) {
+        float width(Ui ui) {
+            return ui.width(label) + 40f + (closable ? 18f : 0f);
+        }
+    }
+
     private void drawCenter() {
         Rect tabs = new Rect(center.x(), center.y(), center.width(), Theme.TAB_HEIGHT);
         ui.fill(tabs, Theme.PANEL_HEADER);
-        float x = tabs.x() + 4f;
-        x = tab("tab:scene", "Scene", Icon.SCENE, x, tabs, centerTab == SCENE_TAB, false, () -> centerTab = SCENE_TAB, null);
-        x = tab("tab:graph", "Connections", Icon.GRAPH, x, tabs, centerTab == GRAPH_TAB, false, () -> centerTab = GRAPH_TAB, null);
+        List<CenterTab> allTabs = new ArrayList<>();
+        allTabs.add(new CenterTab("tab:scene", "Scene", Icon.SCENE, centerTab == SCENE_TAB, false,
+                () -> centerTab = SCENE_TAB, null));
+        allTabs.add(new CenterTab("tab:graph", "Connections", Icon.GRAPH, centerTab == GRAPH_TAB, false,
+                () -> centerTab = GRAPH_TAB, null));
         if (shaderVisible) {
-            x = tab("tab:shader", "Shader: " + shaderPanel.title(), Icon.SHADER, x, tabs, centerTab == SHADER_TAB, true, () -> {
-                centerTab = SHADER_TAB;
-                focus = Focus.SHADER;
-            }, () -> confirmShaderSaved(() -> {
-                shaderVisible = false;
-                if (centerTab == SHADER_TAB) {
-                    centerTab = SCENE_TAB;
-                }
-            }));
+            allTabs.add(new CenterTab("tab:shader", "Shader: " + shaderPanel.title(), Icon.SHADER, centerTab == SHADER_TAB,
+                    true, () -> {
+                        centerTab = SHADER_TAB;
+                        focus = Focus.SHADER;
+                    }, () -> confirmShaderSaved(() -> {
+                        shaderVisible = false;
+                        if (centerTab == SHADER_TAB) centerTab = SCENE_TAB;
+                    })));
         }
         if (geometryVisible) {
-            x = tab("tab:geometry", "Geometry: " + geometryPanel.title(), Icon.GEOMETRY, x, tabs, centerTab == GEOMETRY_TAB, true,
-                    () -> {
+            allTabs.add(new CenterTab("tab:geometry", "Geometry: " + geometryPanel.title(), Icon.GEOMETRY,
+                    centerTab == GEOMETRY_TAB, true, () -> {
                         centerTab = GEOMETRY_TAB;
                         focus = Focus.GEOMETRY;
                     }, () -> confirmGeometrySaved(() -> {
                         geometryVisible = false;
-                        if (centerTab == GEOMETRY_TAB) {
-                            centerTab = SCENE_TAB;
-                        }
-                    }));
+                        if (centerTab == GEOMETRY_TAB) centerTab = SCENE_TAB;
+                    })));
         }
         if (presetVisible) {
-            x = tab("tab:presets", "Presets: " + presetPanel.title(), Icon.TREE, x, tabs, centerTab == PRESET_TAB, true, () -> {
-                centerTab = PRESET_TAB;
-                focus = Focus.PRESETS;
-            }, () -> presetPanel.confirmSaved(() -> {
-                presetVisible = false;
-                if (centerTab == PRESET_TAB) {
-                    centerTab = SCENE_TAB;
-                }
-            }));
+            allTabs.add(new CenterTab("tab:presets", "Presets: " + presetPanel.title(), Icon.TREE,
+                    centerTab == PRESET_TAB, true, () -> {
+                        centerTab = PRESET_TAB;
+                        focus = Focus.PRESETS;
+                    }, () -> presetPanel.confirmSaved(() -> {
+                        presetVisible = false;
+                        if (centerTab == PRESET_TAB) centerTab = SCENE_TAB;
+                    })));
         }
         if (debugVisible) {
-            x = tab("tab:debug", "Debug", Icon.PLAY, x, tabs, centerTab == DEBUG_TAB, true, () -> centerTab = DEBUG_TAB, () -> {
-                debugVisible = false;
-                if (centerTab == DEBUG_TAB) {
-                    centerTab = SCENE_TAB;
-                }
-            });
+            allTabs.add(new CenterTab("tab:debug", "Debug", Icon.DEBUG, centerTab == DEBUG_TAB, true,
+                    () -> centerTab = DEBUG_TAB, () -> {
+                        debugVisible = false;
+                        if (centerTab == DEBUG_TAB) centerTab = SCENE_TAB;
+                    }));
         }
         if (spriteVisible) {
-            x = tab("tab:sprite", "Sprite: " + spritePanel.title(), Icon.PENCIL, x, tabs, centerTab == SPRITE_TAB, true, () -> {
-                centerTab = SPRITE_TAB;
-                focus = Focus.SPRITE;
-            }, () -> confirmSpriteSaved(() -> {
-                spriteVisible = false;
-                if (centerTab == SPRITE_TAB) {
-                    centerTab = SCENE_TAB;
-                }
-            }));
+            allTabs.add(new CenterTab("tab:sprite", "Sprite: " + spritePanel.title(), Icon.PENCIL,
+                    centerTab == SPRITE_TAB, true, () -> {
+                        centerTab = SPRITE_TAB;
+                        focus = Focus.SPRITE;
+                    }, () -> confirmSpriteSaved(() -> {
+                        spriteVisible = false;
+                        if (centerTab == SPRITE_TAB) centerTab = SCENE_TAB;
+                    })));
         }
         if (rigVisible) {
-            x = tab("tab:rig", "Rig: " + rigPanel.title(), Icon.SPRITE, x, tabs, centerTab == RIG_TAB, true, () -> {
-                centerTab = RIG_TAB;
-                focus = Focus.RIG;
-            }, () -> confirmRigSaved(() -> {
-                rigVisible = false;
-                if (centerTab == RIG_TAB) {
-                    centerTab = SCENE_TAB;
-                }
-            }));
+            allTabs.add(new CenterTab("tab:rig", "Rig: " + rigPanel.title(), Icon.RIG, centerTab == RIG_TAB, true,
+                    () -> centerTab = RIG_TAB, () -> confirmRigSaved(() -> {
+                        rigVisible = false;
+                        if (centerTab == RIG_TAB) centerTab = SCENE_TAB;
+                    })));
         }
         for (CodeDocument code : List.copyOf(codeDocs)) {
             String label = code.name() + (code.dirty() ? " *" : "");
-            x = tab("tab:" + code.file, label, AssetKind.of(code.file).icon(), x, tabs, centerTab == code, true,
+            allTabs.add(new CenterTab("tab:" + code.file, label, AssetKind.of(code.file).icon(), centerTab == code, true,
                     () -> {
                         centerTab = code;
                         focus = Focus.CODE;
-                    }, () -> closeCode(code));
-            if (x > tabs.x() + tabs.width() - 40f) {
+                    }, () -> closeCode(code)));
+        }
+
+        float totalWidth = 4f;
+        for (CenterTab t : allTabs) {
+            totalWidth += t.width(ui) + 2f;
+        }
+        boolean overflow = totalWidth > tabs.width();
+        float clipWidth = Math.max(0f, tabs.width() - (overflow ? 30f : 0f));
+        ui.gui.pushClip(new Rect(tabs.x(), tabs.y(), clipWidth, tabs.height()));
+        float x = tabs.x() + 4f;
+        for (CenterTab t : allTabs) {
+            float w = t.width(ui);
+            if (x > tabs.x() + clipWidth) {
                 break;
+            }
+            x = tab(t.id(), t.label(), t.icon(), x, tabs, t.active(), t.closable(), t.select(), t.close());
+        }
+        ui.gui.popClip();
+        if (overflow) {
+            Rect more = new Rect(tabs.x() + tabs.width() - 28f, tabs.centerY() - 12f, 24f, 24f);
+            if (ui.iconButton("tabOverflow", Icon.CHEVRON_DOWN, more, "Open tabs", ui.popupOpen("tabOverflowMenu"))) {
+                List<Menu.Item> items = new ArrayList<>();
+                for (CenterTab t : allTabs) {
+                    items.add(new Menu.Command(t.icon(), t.label(), t.select()).checkedWhen(t::active));
+                }
+                Menu.open(ui, "tabOverflowMenu", more.x(), tabs.y() + tabs.height(), () -> items);
             }
         }
         ui.hline(tabs.x(), tabs.y() + tabs.height() - 1f, tabs.width(), Theme.BORDER);
@@ -936,17 +1054,18 @@ final class StudioScene extends Scene {
                       Runnable select, Runnable close) {
         float w = ui.width(label) + 40f + (closable ? 18f : 0f);
         Rect r = new Rect(x, bar.y() + 3f, w, bar.height() - 3f);
+        Rect closeRect = closable ? new Rect(r.x() + r.width() - 22f, r.centerY() - 8f, 16f, 16f) : null;
+        boolean closeHover = closeRect != null && ui.hover(closeRect);
         boolean hover = ui.hover(r);
         if (active) {
-            ui.gui.rounded(new Rect(r.x(), r.y(), r.width(), r.height() + 4f), 4f, Theme.PANEL);
-            ui.gui.rect(r.x() + 4f, r.y(), r.width() - 8f, 2f, Theme.ACCENT);
+            ui.fill(r, Theme.PANEL);
+            ui.gui.rect(r.x() + 7f, r.y() + r.height() - 3f, r.width() - 14f, 2f, Theme.ACCENT);
         } else if (hover) {
             ui.gui.rounded(new Rect(r.x(), r.y(), r.width(), r.height() + 4f), 4f, Theme.HOVER.withAlpha(0.6f));
         }
-        icon.draw(ui.gui, r.x() + 10f, r.centerY() - 7f, 14f, active ? Theme.ACCENT : Theme.TEXT_MUTED);
+        icon.drawInRow(ui, r.x() + 9f, r, active ? Theme.TEXT_BRIGHT : Theme.MENU_ICON);
         ui.textIn(label, r, r.x() + 30f, active ? Theme.TEXT_BRIGHT : Theme.TEXT_MUTED);
         if (closable) {
-            Rect closeRect = new Rect(r.x() + r.width() - 22f, r.centerY() - 8f, 16f, 16f);
             if (ui.iconButton(id + ":close", Icon.CLOSE, closeRect, null, false, Theme.TEXT_MUTED)) {
                 close.run();
                 return x + w + 2f;
@@ -956,7 +1075,7 @@ final class StudioScene extends Scene {
                 return x + w + 2f;
             }
         }
-        if (ui.pressed(r)) {
+        if (ui.pressed(r) && !closeHover) {
             select.run();
         }
         return x + w + 2f;
@@ -966,240 +1085,279 @@ final class StudioScene extends Scene {
         ui.fill(bottom, Theme.PANEL);
         Rect tabs = new Rect(bottom.x(), bottom.y(), bottom.width(), Theme.TAB_HEIGHT);
         ui.fill(tabs, Theme.PANEL_HEADER);
-        float x = tabs.x() + 4f;
-        x = tab("tab:project", "Project", Icon.FOLDER, x, tabs, !bottomShowsConsole, false, () -> bottomShowsConsole = false, null);
-        int errors = console.errors();
-        String consoleLabel = errors > 0 ? "Console (" + errors + ")" : "Console";
-        tab("tab:console", consoleLabel, Icon.CONSOLE, x, tabs, bottomShowsConsole, false, () -> bottomShowsConsole = true, null);
+        float x = tabs.x() + 5f;
+        float side = Theme.CONTROL_SIZE;
+        boolean compact = tabs.width() < ui.width("ProjectConsoleProblemsPerformance") + 4f * 42f + side + 34f;
+        for (Tray tray : Tray.values()) {
+            boolean active = prefs.bottomVisible && prefs.tray == tray;
+            String id = "tray:" + tray.name();
+            if (compact) {
+                Rect r = new Rect(x, tabs.centerY() - side * 0.5f, side, side);
+                if (ui.iconButton(id, tray.icon, r, tray.title, active)) selectTray(tray);
+                x += side + 3f;
+            } else {
+                x = tab(id, tray.title, tray.icon, x, tabs, active, false, () -> selectTray(tray), null);
+            }
+        }
+        Rect collapse = new Rect(tabs.x() + tabs.width() - side - 4f, tabs.centerY() - side * 0.5f, side, side);
+        if (collapse.x() >= x && ui.iconButton("toggleTray", prefs.bottomVisible ? Icon.TRAY_DOWN : Icon.TRAY_UP,
+                collapse, prefs.bottomVisible ? "Collapse tray" : "Expand tray", false)) {
+            prefs.bottomVisible = !prefs.bottomVisible;
+        }
+        ui.hline(tabs.x(), tabs.y(), tabs.width(), Theme.BORDER);
         ui.hline(tabs.x(), tabs.y() + tabs.height() - 1f, tabs.width(), Theme.BORDER);
-        ui.hline(bottom.x(), bottom.y(), bottom.width(), Theme.BORDER);
+        if (!prefs.bottomVisible || bottom.height() <= tabs.height()) return;
         Rect body = new Rect(bottom.x(), bottom.y() + tabs.height(), bottom.width(), bottom.height() - tabs.height());
-        if (bottomShowsConsole) {
-            consolePanel.draw(ui, body);
-        } else {
-            assets.draw(ui, body);
+        switch (prefs.tray) {
+            case PROJECT -> assets.draw(ui, body);
+            case CONSOLE -> consolePanel.draw(ui, body);
+            case PROBLEMS -> consolePanel.drawProblems(ui, body);
+            case PERFORMANCE -> {
+                if (ui.pressed(body)) setFocus(Focus.PERFORMANCE);
+                performance.draw(ui, body);
+            }
         }
     }
 
-    void showConsole() {
+    private void openTray(Tray tray) {
+        prefs.tray = tray;
         prefs.bottomVisible = true;
-        bottomShowsConsole = true;
+    }
+
+    private void selectTray(Tray tray) {
+        openTray(tray);
+        setFocus(switch (tray) {
+            case PROJECT -> Focus.PROJECT;
+            case CONSOLE, PROBLEMS -> Focus.CONSOLE;
+            case PERFORMANCE -> Focus.PERFORMANCE;
+        });
+    }
+
+    private Menu.Command trayCommand(Tray tray) {
+        return new Menu.Command(tray.icon, tray.title, () -> {
+            prefs.bottomVisible = !(prefs.bottomVisible && prefs.tray == tray);
+            prefs.tray = tray;
+        }).checkedWhen(() -> prefs.bottomVisible && prefs.tray == tray);
+    }
+
+    void showConsole() {
+        openTray(Tray.CONSOLE);
     }
 
     private void drawStatusBar() {
         ui.fill(statusBar, playing ? Theme.PLAYING_TINT : Theme.MENU_BAR);
         ui.hline(0f, statusBar.y(), statusBar.width(), Theme.BORDER);
-        String message;
-        Color color;
-        if (status != null && ui.time() - statusTime < 8.0) {
-            message = status;
-            color = statusError ? Theme.WARNING : Theme.TEXT;
-        } else {
-            ConsoleLog.Line last = console.last();
-            message = last == null ? "Ready" : last.text();
-            color = last != null && last.level() == ConsoleLog.Level.ERROR ? Theme.ERROR : Theme.TEXT_MUTED;
+        float end = statusBar.width() - 4f;
+        String fps = performance.rateLabel();
+        end = statusAction("statusFrames", Icon.PERFORMANCE, fps, end, Theme.MENU_ICON, Tray.PERFORMANCE);
+        int errors = console.errors();
+        int warnings = console.warnings();
+        end = statusAction("statusErrors", Icon.ERROR, Integer.toString(errors), end,
+                errors > 0 ? Theme.ERROR : playing ? Theme.TEXT : Theme.TEXT_MUTED, Tray.PROBLEMS);
+        end = statusAction("statusWarnings", Icon.WARNING, Integer.toString(warnings), end,
+                warnings > 0 ? Theme.WARNING : playing ? Theme.TEXT : Theme.TEXT_MUTED, Tray.PROBLEMS);
+        ui.vline(end, statusBar.y() + 5f, statusBar.height() - 10f, Theme.DIVIDER);
+        String state = compiling || buildRunner.running() ? "Building" : gameRunner.running() ? "Game running"
+                : playing ? (paused ? "Paused" : "Playing") : "Ready";
+        boolean recent = status != null && ui.time() - statusTime < 8.0;
+        String message = recent ? status : state;
+        if (!recent && doc != null && !doc.selection.isEmpty()) {
+            message += "   |   " + doc.selection.size() + (doc.selection.size() == 1 ? " selected" : " selected");
         }
-        ui.textIn(ui.fit(message, statusBar.width() * 0.6f, Theme.SMALL_SCALE), statusBar, 10f, Theme.SMALL_SCALE, color);
-        StringBuilder right = new StringBuilder();
-        if (compiling) {
-            right.append("Compiling   ");
-        }
-        if (gameRunner.running()) {
-            right.append("Game running   ");
-        }
-        if (playing) {
-            right.append(paused ? "Paused   " : "Playing   ");
-        }
-        right.append(focusName()).append("   ").append(Math.round(time().fps())).append(" FPS");
-        ui.textRight(right.toString(), statusBar, statusBar.width() - 10f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
-        if (ui.clicked("statusBar", new Rect(0f, statusBar.y(), statusBar.width() * 0.6f, statusBar.height()))) {
-            showConsole();
-        }
+        Rect feedback = new Rect(5f, statusBar.y(), Math.max(0f, end - 10f), statusBar.height());
+        Color dotColor = recent && statusError ? Theme.WARNING : Theme.SUCCESS;
+        Color textColor = recent && statusError ? Theme.WARNING : playing ? Theme.TEXT_BRIGHT : Theme.TEXT_MUTED;
+        Icon.CIRCLE.drawInRow(ui, feedback.x(), feedback, Theme.SMALL_ICON_SIZE, dotColor);
+        ui.textIn(ui.fit(message, Math.max(0f, feedback.width() - 22f), Theme.SMALL_SCALE), feedback,
+                feedback.x() + 17f, Theme.SMALL_SCALE, textColor);
+        if (ui.clicked("statusBar", feedback)) showConsole();
     }
 
-    private String focusName() {
-        return switch (focus) {
-            case VIEWPORT -> "Scene";
-            case HIERARCHY -> "Hierarchy";
-            case INSPECTOR -> "Inspector";
-            case PROJECT -> "Project";
-            case CODE -> "Script";
-            case GRAPH -> "Connections";
-            case CONSOLE -> "Console";
-            case SHADER -> "Shader";
-            case GEOMETRY -> "Geometry Nodes";
-            case SPRITE -> "Sprite";
-            case PRESETS -> "Presets";
-            case RIG -> "Rig";
-        };
+    private float statusAction(String id, Icon icon, String label, float end, Color color, Tray tray) {
+        float width = ui.width(label, Theme.SMALL_SCALE) + Theme.SMALL_ICON_SIZE + 20f;
+        Rect r = new Rect(end - width, statusBar.y() + 1f, width, statusBar.height() - 1f);
+        if (ui.hover(r)) ui.fill(r, Theme.HOVER);
+        icon.drawInRow(ui, r.x() + 7f, r, Theme.SMALL_ICON_SIZE, color);
+        ui.textIn(label, r, r.x() + 11f + Theme.SMALL_ICON_SIZE, Theme.SMALL_SCALE,
+                playing ? Theme.TEXT_BRIGHT : Theme.TEXT_MUTED);
+        ui.tooltip(id, r, "Open " + tray.title);
+        if (ui.clicked(id, r)) selectTray(tray);
+        return r.x();
     }
 
     // --- Menus and shortcuts --------------------------------------------------------------------------------------
 
     private void buildMenus() {
-        fileMenu = List.of(
-                command("New Scene...", Key.N, true, false, () -> newSceneDialog(scenesFolder())),
-                command("Open Scene...", Key.O, true, false, this::openSceneDialog),
+        List<Menu.Item> fileMenu = List.of(
+                command(Icon.SCENE, "New Scene...", Key.N, true, false, () -> newSceneDialog(scenesFolder())),
+                command(Icon.FOLDER_OPEN, "Open Scene...", Key.O, true, false, this::openSceneDialog),
                 Menu.SEPARATOR,
-                command("Save", Key.S, true, false, this::saveActive).whileTyping(),
-                command("Save Scene As...", Key.S, true, true, this::saveSceneAs),
-                new Menu.Command("Save All", this::saveAll),
+                command(Icon.SAVE, "Save", Key.S, true, false, this::saveActive).whileTyping(),
+                command(Icon.SAVE, "Save Scene As...", Key.S, true, true, this::saveSceneAs),
+                new Menu.Command(Icon.SAVE, "Save All", this::saveAll),
                 Menu.SEPARATOR,
-                new Menu.Command("New Project...", () -> openProjectDialog(true)),
-                new Menu.Command("Open Project...", () -> openProjectDialog(false)),
-                new Menu.Command("Project Hub", this::openHub),
+                new Menu.Command(Icon.FOLDER, "New Project...", () -> openProjectDialog(true)),
+                new Menu.Command(Icon.FOLDER_OPEN, "Open Project...", () -> openProjectDialog(false)),
+                new Menu.Command(Icon.PANELS, "Project Hub", this::openHub),
                 Menu.SEPARATOR,
-                command("Exit", Key.Q, true, false, this::requestQuit));
-        editMenu = List.of(
-                command("Undo", Key.Z, true, false, this::undo).enabledWhen(this::canUndo),
-                command("Redo", Key.Y, true, false, this::redo).enabledWhen(this::canRedo),
+                command(Icon.LOG_OUT, "Exit", Key.Q, true, false, this::requestQuit));
+        List<Menu.Item> editMenu = List.of(
+                command(Icon.UNDO, "Undo", Key.Z, true, false, this::undo).enabledWhen(this::canUndo),
+                command(Icon.REDO, "Redo", Key.Y, true, false, this::redo).enabledWhen(this::canRedo),
                 Menu.SEPARATOR,
-                command("Cut", Key.X, true, false, this::cut),
-                command("Copy", Key.C, true, false, this::copy),
-                command("Paste", Key.V, true, false, this::paste),
-                command("Duplicate", Key.D, true, false, this::duplicate),
-                command("Delete", Key.DELETE, false, false, this::deleteSelection),
+                command(Icon.CUT, "Cut", Key.X, true, false, this::cut),
+                command(Icon.COPY, "Copy", Key.C, true, false, this::copy),
+                command(Icon.PASTE, "Paste", Key.V, true, false, this::paste),
+                command(Icon.COPY, "Duplicate", Key.D, true, false, this::duplicate),
+                command(Icon.TRASH, "Delete", Key.DELETE, false, false, this::deleteSelection),
                 Menu.SEPARATOR,
-                command("Select All", Key.A, true, false, this::selectAll),
-                command("Rename", Key.F2, false, false, this::renameSelection),
-                command("Frame Selected", Key.F, false, false, this::frameSelected),
+                command(Icon.CHECK, "Select All", Key.A, true, false, this::selectAll),
+                command(Icon.PENCIL, "Rename", Key.F2, false, false, this::renameSelection),
+                command(Icon.FRAME, "Frame Selected", Key.F, false, false, this::frameSelected),
                 Menu.SEPARATOR,
-                command("Move Tool", Key.W, false, false, () -> setTool(TransformGizmo.Mode.MOVE)),
-                command("Rotate Tool", Key.E, false, false, () -> setTool(TransformGizmo.Mode.ROTATE)),
-                command("Scale Tool", Key.R, false, false, () -> setTool(TransformGizmo.Mode.SCALE)),
-                command("Toggle Local/World Axes", Key.X, false, false, this::toggleSpace));
-        createMenu = createMenuItems();
-        assetsMenu = List.of(
-                new Menu.Command("New Script...", () -> newScriptDialog("NewScript", null)),
-                new Menu.Command("New Scene...", () -> newSceneDialog(scenesFolder())),
-                new Menu.Command("New Folder...", () -> newFolderDialog(assets.current())),
+                command(Icon.MOVE, "Move Tool", Key.W, false, false, () -> setTool(TransformGizmo.Mode.MOVE)),
+                command(Icon.ROTATE, "Rotate Tool", Key.E, false, false, () -> setTool(TransformGizmo.Mode.ROTATE)),
+                command(Icon.SCALE, "Scale Tool", Key.R, false, false, () -> setTool(TransformGizmo.Mode.SCALE)),
+                command(Icon.GLOBAL, "Toggle Local/World Axes", Key.X, false, false, this::toggleSpace));
+        List<Menu.Item> createMenu = createMenuItems();
+        List<Menu.Item> assetsMenu = List.of(
+                new Menu.Command(Icon.SCRIPT, "New Script...", () -> newScriptDialog("NewScript", null)),
+                new Menu.Command(Icon.SCENE, "New Scene...", () -> newSceneDialog(scenesFolder())),
+                new Menu.Command(Icon.FOLDER, "New Folder...", () -> newFolderDialog(assets.current())),
                 Menu.SEPARATOR,
-                new Menu.Command("Show Project in File Manager", () -> revealInFileManager(project.directory())),
-                command("Refresh", Key.R, true, false, assets::refresh));
-        viewMenu = List.of(
-                new Menu.Command("Scene", () -> centerTab = SCENE_TAB).checkedWhen(() -> centerTab == SCENE_TAB),
-                new Menu.Command("Connections", () -> centerTab = GRAPH_TAB).checkedWhen(() -> centerTab == GRAPH_TAB),
+                new Menu.Command(Icon.FOLDER_OPEN, "Show Project in File Manager", () -> revealInFileManager(project.directory())),
+                command(Icon.REFRESH, "Refresh", Key.R, true, false, assets::refresh));
+        List<Menu.Item> viewMenu = List.of(
+                new Menu.Command(Icon.EYE, "Scene", () -> centerTab = SCENE_TAB).checkedWhen(() -> centerTab == SCENE_TAB),
+                new Menu.Command(Icon.GRAPH, "Connections", () -> centerTab = GRAPH_TAB).checkedWhen(() -> centerTab == GRAPH_TAB),
                 Menu.SEPARATOR,
-                new Menu.Command("Hierarchy", () -> prefs.hierarchyVisible = !prefs.hierarchyVisible)
+                new Menu.Command(Icon.HIERARCHY, "Hierarchy", () -> prefs.hierarchyVisible = !prefs.hierarchyVisible)
                         .checkedWhen(() -> prefs.hierarchyVisible),
-                new Menu.Command("Inspector", () -> prefs.inspectorVisible = !prefs.inspectorVisible)
+                new Menu.Command(Icon.GEAR, "Inspector", () -> prefs.inspectorVisible = !prefs.inspectorVisible)
                         .checkedWhen(() -> prefs.inspectorVisible),
-                new Menu.Command("Project", () -> {
-                    prefs.bottomVisible = !(prefs.bottomVisible && !bottomShowsConsole);
-                    bottomShowsConsole = false;
-                }).checkedWhen(() -> prefs.bottomVisible && !bottomShowsConsole),
-                new Menu.Command("Console", () -> {
-                    prefs.bottomVisible = !(prefs.bottomVisible && bottomShowsConsole);
-                    bottomShowsConsole = true;
-                }).checkedWhen(() -> prefs.bottomVisible && bottomShowsConsole),
+                trayCommand(Tray.PROJECT), trayCommand(Tray.CONSOLE), trayCommand(Tray.PROBLEMS), trayCommand(Tray.PERFORMANCE),
                 Menu.SEPARATOR,
-                new Menu.Command("3D View", () -> viewport.twoD = false).checkedWhen(() -> !viewport.twoD),
-                new Menu.Command("2D View", () -> viewport.twoD = true).checkedWhen(() -> viewport.twoD),
-                new Menu.Command("Grid", () -> viewport.showGrid = !viewport.showGrid).checkedWhen(() -> viewport.showGrid),
-                new Menu.Command("Gizmos", () -> viewport.showGizmos = !viewport.showGizmos).checkedWhen(() -> viewport.showGizmos),
+                new Menu.Command(Icon.SHAPE, "3D View", () -> viewport.twoD = false).checkedWhen(() -> !viewport.twoD),
+                new Menu.Command(Icon.IMAGE, "2D View", () -> viewport.twoD = true).checkedWhen(() -> viewport.twoD),
+                new Menu.Command(Icon.GRID, "Grid", () -> viewport.showGrid = !viewport.showGrid).checkedWhen(() -> viewport.showGrid),
+                new Menu.Command(Icon.MOVE, "Gizmos", () -> viewport.showGizmos = !viewport.showGizmos).checkedWhen(() -> viewport.showGizmos),
                 Menu.SEPARATOR,
-                new Menu.Command("Reset Layout", this::resetLayout),
-                new Menu.Command("Fullscreen  (F11)", () -> {
+                new Menu.Command(Icon.PANELS, "Reset Layout", this::resetLayout),
+                new Menu.Command(Icon.FULLSCREEN, "Fullscreen  (F11)", () -> {
                     engine().settings().setFullscreen(!engine().window().isFullscreen());
                     engine().applySettings();
                 }).checkedWhen(() -> engine().window().isFullscreen()));
-        toolsMenu = List.of(
-                new Menu.Command("Path Tool", () -> startTool(pathTool)).checkedWhen(pathTool::drawing),
-                new Menu.Command("Shader Tool", this::openShaderTool).checkedWhen(this::shaderToolOpen),
-                new Menu.Command("Geometry Nodes Tool", this::openGeometryTool).checkedWhen(this::geometryToolOpen),
-                new Menu.Command("Tree Tool", () -> startTool(treeTool)).checkedWhen(treeTool::drawing),
-                new Menu.Command("Terrain Tool  (3D scenes)", () -> startTool(terrainTool)).checkedWhen(terrainTool::drawing)
+        List<Menu.Item> toolsMenu = List.of(
+                new Menu.Command(Icon.PATH, "Path Tool", () -> startTool(pathTool)).checkedWhen(pathTool::drawing),
+                new Menu.Command(Icon.SHADER, "Shader Tool", this::openShaderTool).checkedWhen(this::shaderToolOpen),
+                new Menu.Command(Icon.GEOMETRY, "Geometry Nodes Tool", this::openGeometryTool).checkedWhen(this::geometryToolOpen),
+                new Menu.Command(Icon.TREE, "Tree Tool", () -> startTool(treeTool)).checkedWhen(treeTool::drawing),
+                new Menu.Command(Icon.TERRAIN, "Terrain Tool  (3D scenes)", () -> startTool(terrainTool)).checkedWhen(terrainTool::drawing)
                         .enabledWhen(this::scene3D),
                 Menu.SEPARATOR,
-                new Menu.Command("Preset Maker  (trees, foliage)", this::openPresetMaker).checkedWhen(() -> centerTab == PRESET_TAB),
-                new Menu.Command("Place Tool  (presets on a map)", () -> startPlaceTool(null)).checkedWhen(placeTool::drawing)
+                new Menu.Command(Icon.TREE, "Preset Maker  (trees, foliage)", this::openPresetMaker).checkedWhen(() -> centerTab == PRESET_TAB),
+                new Menu.Command(Icon.TERRAIN, "Place Tool  (presets on a map)", () -> startPlaceTool(null)).checkedWhen(placeTool::drawing)
                         .enabledWhen(this::scene3D),
                 Menu.SEPARATOR,
-                new Menu.Command("Tile Map Tool  (2D scenes)", () -> startTool(tileMapTool)).checkedWhen(tileMapTool::drawing)
+                new Menu.Command(Icon.TILEMAP, "Tile Map Tool  (2D scenes)", () -> startTool(tileMapTool)).checkedWhen(tileMapTool::drawing)
                         .enabledWhen(this::scene2D),
-                new Menu.Command("Sprite Editor", this::openSpriteEditor).checkedWhen(() -> centerTab == SPRITE_TAB),
-                new Menu.Command("Rig Tool  (2.5D, Live2D-style)", this::openRigTool).checkedWhen(() -> centerTab == RIG_TAB),
+                new Menu.Command(Icon.PENCIL, "Sprite Editor", this::openSpriteEditor).checkedWhen(() -> centerTab == SPRITE_TAB),
+                new Menu.Command(Icon.SPRITE, "Rig Tool  (2.5D, Live2D-style)", this::openRigTool).checkedWhen(() -> centerTab == RIG_TAB),
                 Menu.SEPARATOR,
-                new Menu.Command("Stop Drawing  (Esc)", this::finishTools).enabledWhen(() -> drawingTool() != null));
-        buildMenu = List.of(
-                command("Compile Scripts", Key.B, true, false, () -> compileScripts(null)).whileTyping(),
+                new Menu.Command(Icon.STOP, "Stop Drawing  (Esc)", this::finishTools).enabledWhen(() -> drawingTool() != null));
+        List<Menu.Item> buildMenu = List.of(
+                command(Icon.HAMMER, "Compile Scripts", Key.B, true, false, () -> compileScripts(null)).whileTyping(),
                 Menu.SEPARATOR,
-                command("Play", Key.P, true, false, this::togglePlay).checkedWhen(() -> playing),
-                command("Pause", Key.P, true, true, this::togglePause).checkedWhen(() -> paused),
-                new Menu.Command("Step", this::step).enabledWhen(() -> playing),
+                command(Icon.PLAY, "Play", Key.P, true, false, this::togglePlay).checkedWhen(() -> playing),
+                command(Icon.PAUSE, "Pause", Key.P, true, true, this::togglePause).checkedWhen(() -> paused),
+                new Menu.Command(Icon.STEP, "Step", this::step).enabledWhen(() -> playing),
                 Menu.SEPARATOR,
-                command("Run Game", Key.F5, false, false, () -> runGame(null)),
-                command("Run This Scene", Key.F5, true, false, this::runThisScene).enabledWhen(() -> doc != null),
-                command("Stop Game", Key.F5, false, true, gameRunner::stop).enabledWhen(gameRunner::running),
+                command(Icon.RUN, "Run Game", Key.F5, false, false, () -> runGame(null)),
+                command(Icon.RUN, "Run This Scene", Key.F5, true, false, this::runThisScene).enabledWhen(() -> doc != null),
+                command(Icon.STOP, "Stop Game", Key.F5, false, true, gameRunner::stop).enabledWhen(gameRunner::running),
                 Menu.SEPARATOR,
-                new Menu.Command("Full Build (Maven)", this::mavenBuild),
-                new Menu.Sub("Package for Players", () -> List.of(
-                        new Menu.Command("Linux", () -> packageGame("linux")),
-                        new Menu.Command("Windows", () -> packageGame("windows")),
-                        new Menu.Command("Android", () -> packageGame("android")))));
-        debugMenu = List.of(
-                command("Run Game in Debug Mode", Key.F6, false, false, () -> runGameInDebugMode(null)),
-                command("Run This Scene in Debug Mode", Key.F6, true, false, this::runThisSceneInDebugMode)
+                new Menu.Command(Icon.HAMMER, "Full Build (Maven)", this::mavenBuild),
+                new Menu.Sub(Icon.PACKAGE, "Package for Players", () -> List.of(
+                        new Menu.Command(Icon.CONSOLE, "Linux", () -> packageGame("linux")),
+                        new Menu.Command(Icon.WINDOWS, "Windows", () -> packageGame("windows")),
+                        new Menu.Command(Icon.PHONE, "Android", () -> packageGame("android")))));
+        List<Menu.Item> debugMenu = List.of(
+                command(Icon.DEBUG, "Run Game in Debug Mode", Key.F6, false, false, () -> runGameInDebugMode(null)),
+                command(Icon.DEBUG, "Run This Scene in Debug Mode", Key.F6, true, false, this::runThisSceneInDebugMode)
                         .enabledWhen(() -> doc != null),
-                command("Stop Game", Key.F6, false, true, this::stopGame).enabledWhen(gameRunner::running),
+                command(Icon.STOP, "Stop Game", Key.F6, false, true, this::stopGame).enabledWhen(gameRunner::running),
                 Menu.SEPARATOR,
-                new Menu.Command("Debug Panel", this::toggleDebugPanel).checkedWhen(() -> debugVisible && centerTab == DEBUG_TAB),
-                new Menu.Command("Freeze Readings", () -> debugPanel.setFrozen(!debugPanel.frozen()))
+                new Menu.Command(Icon.DEBUG, "Debug Panel", this::toggleDebugPanel).checkedWhen(() -> debugVisible && centerTab == DEBUG_TAB),
+                new Menu.Command(Icon.PAUSE, "Freeze Readings", () -> debugPanel.setFrozen(!debugPanel.frozen()))
                         .checkedWhen(() -> debugPanel.frozen()).enabledWhen(() -> debugLink.readings() != null),
-                new Menu.Command("Save Debug Report", this::saveDebugReport).enabledWhen(() -> debugPanel.readings() != null),
+                new Menu.Command(Icon.SAVE, "Save Debug Report", this::saveDebugReport).enabledWhen(() -> debugPanel.readings() != null),
                 Menu.SEPARATOR,
-                new Menu.Command("Trace Every OpenGL Call", () -> debugTraceCalls = !debugTraceCalls)
+                new Menu.Command(Icon.SIGNAL, "Trace Every OpenGL Call", () -> debugTraceCalls = !debugTraceCalls)
                         .checkedWhen(() -> debugTraceCalls));
-        optionsMenu = List.of(
-                new Menu.Sub("Interface Size", () -> {
+        List<Menu.Item> optionsMenu = List.of(
+                new Menu.Sub(Icon.SCALE, "Interface Size", () -> {
                     List<Menu.Item> sizes = new ArrayList<>();
+                    sizes.add(new Menu.Command(Icon.MONITOR, "Auto", () -> setUiScale(Float.NaN))
+                            .checkedWhen(() -> Float.isNaN(prefs.uiScale)));
                     for (float size : new float[]{0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f}) {
-                        sizes.add(new Menu.Command(Math.round(size * 100) + "%", () -> setUiScale(size))
+                        sizes.add(new Menu.Command(Icon.SCALE, Math.round(size * 100) + "%", () -> setUiScale(size))
                                 .checkedWhen(() -> Math.abs(prefs.uiScale - size) < 0.01f));
                     }
                     return sizes;
                 }),
-                new Menu.Sub("Snap Steps", () -> {
+                new Menu.Sub(Icon.SNAP, "Snap Steps", () -> {
                     List<Menu.Item> steps = new ArrayList<>();
                     for (float step : new float[]{0.1f, 0.25f, 0.5f, 1f, 2f}) {
-                        steps.add(new Menu.Command("Move " + Ui.format(step, false) + " m", () -> prefs.moveSnap = step)
+                        steps.add(new Menu.Command(Icon.MOVE, "Move " + Ui.format(step, false) + " m", () -> prefs.moveSnap = step)
                                 .checkedWhen(() -> prefs.moveSnap == step));
                     }
                     steps.add(Menu.SEPARATOR);
                     for (float step : new float[]{5f, 15f, 45f, 90f}) {
-                        steps.add(new Menu.Command("Rotate " + Ui.format(step, false) + " deg", () -> prefs.rotateSnap = step)
+                        steps.add(new Menu.Command(Icon.ROTATE, "Rotate " + Ui.format(step, false) + " deg", () -> prefs.rotateSnap = step)
                                 .checkedWhen(() -> prefs.rotateSnap == step));
                     }
                     steps.add(Menu.SEPARATOR);
                     for (float step : new float[]{0.05f, 0.1f, 0.25f}) {
-                        steps.add(new Menu.Command("Scale " + Ui.format(step, false), () -> prefs.scaleSnap = step)
+                        steps.add(new Menu.Command(Icon.SCALE, "Scale " + Ui.format(step, false), () -> prefs.scaleSnap = step)
                                 .checkedWhen(() -> prefs.scaleSnap == step));
                     }
                     return steps;
                 }),
-                new Menu.Command("Snap While Dragging", () -> prefs.snap = !prefs.snap).checkedWhen(() -> prefs.snap),
-                new Menu.Command("Gizmo in Local Axes", this::toggleSpace).checkedWhen(() -> prefs.localSpace),
+                new Menu.Command(Icon.SNAP, "Snap While Dragging", () -> prefs.snap = !prefs.snap).checkedWhen(() -> prefs.snap),
+                new Menu.Command(Icon.LOCAL, "Gizmo in Local Axes", this::toggleSpace).checkedWhen(() -> prefs.localSpace),
                 Menu.SEPARATOR,
-                new Menu.Command("Compile Scripts on Save", () -> prefs.compileOnSave = !prefs.compileOnSave)
+                new Menu.Command(Icon.HAMMER, "Compile Scripts on Save", () -> prefs.compileOnSave = !prefs.compileOnSave)
                         .checkedWhen(() -> prefs.compileOnSave),
-                new Menu.Command("Show Console on Errors", () -> prefs.consoleOnErrors = !prefs.consoleOnErrors)
+                new Menu.Command(Icon.CONSOLE, "Show Console on Errors", () -> prefs.consoleOnErrors = !prefs.consoleOnErrors)
                         .checkedWhen(() -> prefs.consoleOnErrors),
-                new Menu.Command("Show Frame Rate  (F3)", () -> engine().settings().setShowFps(!engine().settings().showFps()))
+                new Menu.Command(Icon.SIGNAL, "Show Frame Rate  (F3)", () -> engine().settings().setShowFps(!engine().settings().showFps()))
                         .checkedWhen(() -> engine().settings().showFps()),
-                new Menu.Command("Vertical Sync", () -> {
+                new Menu.Command(Icon.REFRESH, "Vertical Sync", () -> {
                     engine().settings().setVsync(!engine().settings().vsync());
                     engine().applySettings();
                 }).checkedWhen(() -> engine().settings().vsync()));
-        helpMenu = List.of(
-                command("Keyboard Shortcuts", Key.F1, false, false, this::showShortcuts),
-                new Menu.Command("Writing Scripts", this::showScriptingHelp),
-                new Menu.Command("Engine README", () -> openCode(engineRoot.resolve("README.md"), 1)),
+        List<Menu.Item> helpMenu = List.of(
+                command(Icon.KEYBOARD, "Keyboard Shortcuts", Key.F1, false, false, this::showShortcuts),
+                new Menu.Command(Icon.SCRIPT, "Writing Scripts", this::showScriptingHelp),
+                new Menu.Command(Icon.TEXT, "Engine README", () -> openCode(engineRoot.resolve("README.md"), 1)),
                 Menu.SEPARATOR,
-                new Menu.Command("About Nulzs Game Engine", this::showAbout));
+                new Menu.Command(Icon.INFO, "About Nulzs Game Engine", this::showAbout));
+        topMenus = List.of(
+                new TopMenu("File", Icon.FILE, fileMenu),
+                new TopMenu("Edit", Icon.PENCIL, editMenu),
+                new TopMenu("Create", Icon.PLUS, createMenu),
+                new TopMenu("Assets", Icon.FOLDER, assetsMenu),
+                new TopMenu("View", Icon.EYE, viewMenu),
+                new TopMenu("Tools", Icon.TOOLS, toolsMenu),
+                new TopMenu("Build", Icon.HAMMER, buildMenu),
+                new TopMenu("Debug", Icon.DEBUG, debugMenu),
+                new TopMenu("Options", Icon.GEAR, optionsMenu),
+                new TopMenu("Help", Icon.INFO, helpMenu));
+        allMenus = new TopMenu("Menus", Icon.LIST, topMenus.stream()
+                .<Menu.Item>map(menu -> new Menu.Sub(menu.icon(), menu.title(), menu::items)).toList());
         shortcuts.clear();
-        for (List<Menu.Item> menu : List.of(fileMenu, editMenu, createMenu, assetsMenu, viewMenu, toolsMenu, buildMenu,
-                optionsMenu, helpMenu)) {
-            for (Menu.Command command : Menu.commands(menu)) {
+        for (TopMenu menu : topMenus) {
+            for (Menu.Command command : Menu.commands(menu.items())) {
                 if (command.key >= 0) {
                     shortcuts.add(command);
                 }
@@ -1207,36 +1365,36 @@ final class StudioScene extends Scene {
         }
     }
 
-    private static Menu.Command command(String label, int key, boolean ctrl, boolean shift, Runnable run) {
-        return new Menu.Command(label, key, ctrl, shift, run);
+    private static Menu.Command command(Icon icon, String label, int key, boolean ctrl, boolean shift, Runnable run) {
+        return new Menu.Command(icon, label, key, ctrl, shift, run);
     }
 
     List<Menu.Item> createMenuItems() {
         return List.of(
-                command("Empty", Key.N, true, true, () -> create("Entity", null)),
-                new Menu.Command("Empty Child", () -> create("Entity", doc == null ? null : doc.primary()))
+                command(Icon.ENTITY, "Empty", Key.N, true, true, () -> create("Entity", null)),
+                new Menu.Command(Icon.ENTITY, "Empty Child", () -> create("Entity", doc == null ? null : doc.primary()))
                         .enabledWhen(() -> doc != null && doc.primary() != null),
                 Menu.SEPARATOR,
-                new Menu.Sub("3D Object", () -> List.of(
-                        new Menu.Command("Cube", () -> createShape(Shape3D.Kind.CUBE)),
-                        new Menu.Command("Sphere", () -> createShape(Shape3D.Kind.SPHERE)),
-                        new Menu.Command("Cylinder", () -> createShape(Shape3D.Kind.CYLINDER)),
-                        new Menu.Command("Capsule", () -> createShape(Shape3D.Kind.CAPSULE)),
-                        new Menu.Command("Cone", () -> createShape(Shape3D.Kind.CONE)),
-                        new Menu.Command("Plane", () -> createShape(Shape3D.Kind.PLANE)),
+                new Menu.Sub(Icon.SHAPE, "3D Object", () -> List.of(
+                        new Menu.Command(Icon.SHAPE, "Cube", () -> createShape(Shape3D.Kind.CUBE)),
+                        new Menu.Command(Icon.SPHERE, "Sphere", () -> createShape(Shape3D.Kind.SPHERE)),
+                        new Menu.Command(Icon.CYLINDER, "Cylinder", () -> createShape(Shape3D.Kind.CYLINDER)),
+                        new Menu.Command(Icon.CAPSULE, "Capsule", () -> createShape(Shape3D.Kind.CAPSULE)),
+                        new Menu.Command(Icon.CONE, "Cone", () -> createShape(Shape3D.Kind.CONE)),
+                        new Menu.Command(Icon.PLANE, "Plane", () -> createShape(Shape3D.Kind.PLANE)),
                         Menu.SEPARATOR,
-                        new Menu.Command("Model from File...", this::createModelFromFile))),
-                new Menu.Sub("2D Object", () -> List.of(
-                        new Menu.Command("Sprite", () -> createSprite(null)),
-                        new Menu.Command("Sprite from Image...", this::createSpriteFromFile))),
+                        new Menu.Command(Icon.MODEL, "Model from File...", this::createModelFromFile))),
+                new Menu.Sub(Icon.IMAGE, "2D Object", () -> List.of(
+                        new Menu.Command(Icon.SPRITE, "Sprite", () -> createSprite(null)),
+                        new Menu.Command(Icon.IMAGE, "Sprite from Image...", this::createSpriteFromFile))),
                 Menu.SEPARATOR,
-                new Menu.Command("Camera 3D", () -> {
+                new Menu.Command(Icon.CAMERA, "Camera 3D", () -> {
                     Entity camera = create("Camera", null);
                     if (camera != null) {
                         doc.addComponent(camera, new CameraView3D());
                     }
                 }),
-                new Menu.Command("Camera 2D", () -> {
+                new Menu.Command(Icon.CAMERA, "Camera 2D", () -> {
                     Entity camera = create("Camera", null);
                     if (camera != null) {
                         doc.addComponent(camera, new CameraView2D());
@@ -1251,31 +1409,31 @@ final class StudioScene extends Scene {
         }
         boolean any = doc != null && !doc.selection.isEmpty();
         List<Menu.Item> items = new ArrayList<>();
-        items.add(new Menu.Command("Rename", this::renameSelection).enabledWhen(() -> any));
-        items.add(new Menu.Command("Duplicate", this::duplicate).enabledWhen(() -> any));
-        items.add(new Menu.Command("Copy", this::copyEntities).enabledWhen(() -> any));
-        items.add(new Menu.Command("Paste", this::pasteEntities));
-        items.add(new Menu.Command("Delete", this::deleteEntities).enabledWhen(() -> any));
+        items.add(new Menu.Command(Icon.PENCIL, "Rename", this::renameSelection).enabledWhen(() -> any));
+        items.add(new Menu.Command(Icon.COPY, "Duplicate", this::duplicate).enabledWhen(() -> any));
+        items.add(new Menu.Command(Icon.COPY, "Copy", this::copyEntities).enabledWhen(() -> any));
+        items.add(new Menu.Command(Icon.PASTE, "Paste", this::pasteEntities));
+        items.add(new Menu.Command(Icon.TRASH, "Delete", this::deleteEntities).enabledWhen(() -> any));
         items.add(Menu.SEPARATOR);
-        items.add(new Menu.Command("Frame", this::frameSelected).enabledWhen(() -> any));
-        items.add(new Menu.Command("Unparent", () -> {
+        items.add(new Menu.Command(Icon.FRAME, "Frame", this::frameSelected).enabledWhen(() -> any));
+        items.add(new Menu.Command(Icon.UNLINK, "Unparent", () -> {
             for (Entity entity : doc.selectedTops()) {
                 doc.reparent(entity, null, Integer.MAX_VALUE);
             }
         }).enabledWhen(() -> any));
         items.add(Menu.SEPARATOR);
-        items.add(new Menu.Sub("Create", this::createMenuItems));
+        items.add(new Menu.Sub(Icon.PLUS, "Create", this::createMenuItems));
         return items;
     }
 
     /** The right-click menu for an object or a tree picked on a map. */
     private List<Menu.Item> mapItemContextItems() {
         List<Menu.Item> items = new ArrayList<>();
-        items.add(new Menu.Command("Duplicate", this::duplicateMapItem));
-        items.add(new Menu.Command("Delete", this::deleteMapItem));
+        items.add(new Menu.Command(Icon.COPY, "Duplicate", this::duplicateMapItem));
+        items.add(new Menu.Command(Icon.TRASH, "Delete", this::deleteMapItem));
         items.add(Menu.SEPARATOR);
-        items.add(new Menu.Command("Frame", this::frameSelected));
-        items.add(new Menu.Command("Select the Map", () -> {
+        items.add(new Menu.Command(Icon.FRAME, "Frame", this::frameSelected));
+        items.add(new Menu.Command(Icon.SCENE, "Select the Map", () -> {
             MapPick pick = doc.mapPick();
             if (pick != null) {
                 doc.select(pick.entity(doc));
@@ -1448,6 +1606,7 @@ final class StudioScene extends Scene {
     }
 
     private void setTool(TransformGizmo.Mode mode) {
+        selectionMode = false;
         tool = mode;
     }
 
@@ -1670,9 +1829,10 @@ final class StudioScene extends Scene {
     }
 
     private void resetLayout() {
-        prefs.leftWidth = 270f;
+        prefs.hierarchyHeight = 220f;
         prefs.rightWidth = 360f;
-        prefs.bottomHeight = 270f;
+        prefs.bottomHeight = 220f;
+        prefs.tray = Tray.PROJECT;
         prefs.hierarchyVisible = true;
         prefs.inspectorVisible = true;
         prefs.bottomVisible = true;
@@ -1681,7 +1841,6 @@ final class StudioScene extends Scene {
 
     private void setUiScale(float scale) {
         prefs.uiScale = scale;
-        Gui.setFixedScale(scale);
         prefs.save();
     }
 
@@ -1831,7 +1990,7 @@ final class StudioScene extends Scene {
                     if (ui.hover(row)) {
                         ui.gui.rounded(row, 4f, Theme.ACCENT_DIM);
                     }
-                    Icon.GEOMETRY.draw(ui.gui, row.x() + 8f, row.centerY() - 8f, 16f, AssetKind.GEOMETRY.tint());
+                    Icon.GEOMETRY.drawInRow(ui, row.x() + 8f, row, AssetKind.GEOMETRY.tint());
                     ui.textIn(tree.getFileName().toString().replace(".nodes.json", ""), row, row.x() + 32f, Theme.TEXT_BRIGHT);
                     ui.textRight(assetPath(tree), row, row.x() + row.width() - 10f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
                     if (ui.clicked("openGeometry:" + i, row)) {
@@ -2045,7 +2204,7 @@ final class StudioScene extends Scene {
                     if (ui.hover(row)) {
                         ui.gui.rounded(row, 4f, Theme.ACCENT_DIM);
                     }
-                    Icon.SHADER.draw(ui.gui, row.x() + 8f, row.centerY() - 8f, 16f, AssetKind.MATERIAL.tint());
+                    Icon.SHADER.drawInRow(ui, row.x() + 8f, row, AssetKind.MATERIAL.tint());
                     ui.textIn(material.getFileName().toString().replace(".nodes.json", ""), row, row.x() + 32f, Theme.TEXT_BRIGHT);
                     ui.textRight(assetPath(material), row, row.x() + row.width() - 10f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
                     if (ui.clicked("openMaterial:" + i, row)) {
@@ -2171,7 +2330,7 @@ final class StudioScene extends Scene {
         }
         Sprite2D sprite = new Sprite2D();
         if (image != null) {
-            sprite.image = image;
+            sprite.image = spriteImageReference(image);
             sprite.nativeSize = true;
         } else {
             sprite.color = Color.rgb(0x4C8DF6);
@@ -2236,9 +2395,10 @@ final class StudioScene extends Scene {
                     status("Only files in the project's assets can go in the scene", true);
                     return;
                 }
+                String reference = spriteImageReference(path);
                 if (onto != null && onto.get(Sprite2D.class) != null) {
                     Sprite2D sprite = onto.get(Sprite2D.class);
-                    sprite.image = path;
+                    sprite.image = reference;
                     sprite.color = Color.WHITE;
                     doc.changed();
                     status(onto.name() + " now shows " + file.getFileName(), false);
@@ -2246,7 +2406,7 @@ final class StudioScene extends Scene {
                 }
                 Entity entity = doc.createEntity(stem(file), null);
                 entity.transform().position.set(at.x, at.y, viewport.twoD ? 0f : at.z);
-                Sprite2D sprite = new Sprite2D(path, 100f, 100f);
+                Sprite2D sprite = new Sprite2D(reference, 100f, 100f);
                 sprite.nativeSize = true;
                 doc.addComponent(entity, sprite);
                 doc.select(entity);
@@ -2394,7 +2554,7 @@ final class StudioScene extends Scene {
                     if (ui.hover(row) || current) {
                         ui.gui.rounded(row, 4f, ui.hover(row) ? Theme.ACCENT_DIM : Theme.SECTION);
                     }
-                    Icon.SCENE.draw(ui.gui, row.x() + 8f, row.centerY() - 8f, 16f, AssetKind.SCENE.tint());
+                    Icon.SCENE.drawInRow(ui, row.x() + 8f, row, AssetKind.SCENE.tint());
                     ui.textIn(stem(scene), row, row.x() + 32f, Theme.TEXT_BRIGHT);
                     ui.textRight(assetPath(scene), row, row.x() + row.width() - 10f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
                     if (ui.clicked("openScene:" + i, row)) {
@@ -3168,7 +3328,11 @@ final class StudioScene extends Scene {
             return !trimmed.equals(name) && Files.exists(file.resolveSibling(trimmed)) ? "Something has that name already" : null;
         }, text -> {
             try {
-                Path renamed = Files.move(file, file.resolveSibling(text.trim()));
+                Path renamed = file.resolveSibling(text.trim());
+                if (renamed.equals(file)) {
+                    return;
+                }
+                engine().assets().moveProjectAsset(file, renamed);
                 assets.refresh();
                 assets.reveal(renamed);
                 if (doc != null && file.equals(doc.file)) {
@@ -3193,6 +3357,7 @@ final class StudioScene extends Scene {
     }
 
     private void deleteFile(Path file) {
+        boolean folder = Files.isDirectory(file);
         boolean trashed = false;
         try {
             Process trash = new ProcessBuilder("gio", "trash", file.toAbsolutePath().toString()).start();
@@ -3220,6 +3385,14 @@ final class StudioScene extends Scene {
             selectedAsset = null;
         }
         assets.refresh();
+        if (!folder) {
+            try {
+                engine().assets().removeTextureMetadata(file);
+            } catch (IOException e) {
+                status("Deleted the file, but could not remove its texture metadata: " + e.getMessage(), true);
+                return;
+            }
+        }
         status((trashed ? "Moved to the trash: " : "Deleted ") + file.getFileName(), false);
     }
 
@@ -3237,7 +3410,7 @@ final class StudioScene extends Scene {
             return;
         }
         try {
-            Files.move(file, target, StandardCopyOption.ATOMIC_MOVE);
+            engine().assets().moveProjectAsset(file, target);
             assets.refresh();
             status("Moved " + file.getFileName() + " to " + displayPath(folder)
                     + (AssetKind.of(file) == AssetKind.SCRIPT ? " - its package line needs changing to match" : ""), false);
@@ -3274,7 +3447,7 @@ final class StudioScene extends Scene {
                         if (ui.hover(row) || current) {
                             ui.gui.rounded(row, 5f, ui.hover(row) ? Theme.ACCENT_DIM : Theme.SECTION);
                         }
-                        Icon.FOLDER.draw(ui.gui, row.x() + 10f, row.centerY() - 10f, 20f, AssetKind.FOLDER.tint());
+                        Icon.FOLDER.drawInRow(ui, row.x() + 10f, row, AssetKind.FOLDER.tint());
                         ui.text(info.name() + (current ? "  (open)" : ""), row.x() + 42f, row.y() + 8f, Theme.TEXT_BRIGHT);
                         String description = info.description().isEmpty() ? info.gameClass() : info.description();
                         ui.text(ui.fit(description, row.width() - 60f, Theme.SMALL_SCALE), row.x() + 42f, row.y() + 28f,
@@ -3290,8 +3463,10 @@ final class StudioScene extends Scene {
                     }
                 } else {
                     ui.text("Project name", area.x(), area.y(), Theme.TEXT_MUTED);
+                    boolean wasEditing = ui.editing("newProjectName");
                     newName = ui.liveField("newProjectName", new Rect(area.x(), area.y() + 22f, area.width(), 28f), newName,
                             "MyGame");
+                    boolean enter = wasEditing && !ui.editing("newProjectName") && ui.input.isKeyPressed(Key.ENTER);
                     String problem = ProjectCreator.validateName(newName);
                     if (problem != null && !newName.isEmpty()) {
                         ui.text(problem, area.x(), area.y() + 58f, Theme.SMALL_SCALE, Theme.ERROR);
@@ -3301,7 +3476,7 @@ final class StudioScene extends Scene {
                     int pressed = buttons(ui, content, List.of("Cancel", "Create"), 1);
                     if (pressed == 0) {
                         close();
-                    } else if (pressed == 1 && problem == null) {
+                    } else if ((pressed == 1 || enter) && problem == null) {
                         close();
                         createProject(newName);
                     }

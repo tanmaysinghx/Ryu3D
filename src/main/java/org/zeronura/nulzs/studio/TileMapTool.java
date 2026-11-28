@@ -430,7 +430,7 @@ final class TileMapTool implements SceneTool {
         float x = panel.x() + 10f;
         float y = panel.y() + 8f;
         float w = panel.width() - 20f;
-        Icon.TILEMAP.draw(ui.gui, x, y + 2f, 16f, Theme.ACCENT);
+        Icon.TILEMAP.draw(ui, x, y + 2f, 16f, Theme.ACCENT);
         ui.text("Tile Map", x + 22f, y + 1f, Theme.TEXT_SCALE, Theme.TEXT_BRIGHT);
         y += 26f;
 

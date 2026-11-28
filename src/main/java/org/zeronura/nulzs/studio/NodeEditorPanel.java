@@ -434,10 +434,10 @@ abstract class NodeEditorPanel {
         }
         if (ui.rightClicked(header) && !node.isOutput()) {
             Menu.openAtPointer(ui, idPrefix() + "NodeMenu", List.of(
-                    new Menu.Command("Duplicate", () -> {
+                    new Menu.Command(Icon.COPY, "Duplicate", () -> {
                         selected = graph.duplicate(node);
                     }),
-                    new Menu.Command("Delete", () -> deleteNode(node))));
+                    new Menu.Command(Icon.TRASH, "Delete", () -> deleteNode(node))));
         }
         return pressed;
     }
@@ -552,13 +552,13 @@ abstract class NodeEditorPanel {
                 continue;
             }
             String label = child.substring(child.lastIndexOf('/') + 1);
-            items.add(new Menu.Sub(label, () -> menuLevel(child, at, wire)));
+            items.add(new Menu.Sub(Icon.FOLDER, label, () -> menuLevel(child, at, wire)));
         }
         return items;
     }
 
     private Menu.Item addCommand(NodeCatalog.Entry entry, Vector2f at, Object[] wire) {
-        return new Menu.Command(entry.label(), () -> {
+        return new Menu.Command(Icon.PLUS, entry.label(), () -> {
             NodeGraph.Node made = graph.add(entry, at.x, at.y - 12f);
             selected = made;
             if (wire != null) {

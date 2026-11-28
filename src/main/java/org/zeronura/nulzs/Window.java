@@ -3,6 +3,8 @@ package org.zeronura.nulzs;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWErrorCallback;
 import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GLCapabilities;
+import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
@@ -15,6 +17,9 @@ public class Window {
     private int width;
     private int height;
     private long handle;
+    private GLCapabilities capabilities;
+    private boolean ownsGlfw;
+    private boolean maximizeOnShow;
 
     /** Set by the key callback, consumed by {@link #takePressedKey}. -1 when nothing is waiting. */
     private int lastKeyPressed = -1;
@@ -77,29 +82,68 @@ public class Window {
     }
 
     public void init() {
-        GLFWErrorCallback.createPrint(System.err).set();
+        init(true);
+    }
 
+    /** Creates the context, optionally leaving the window hidden until its first frame is drawn. */
+    public void init(boolean showImmediately) {
+        GLFWErrorCallback.createPrint(System.err).set();
         if (!glfwInit()) {
             throw new IllegalStateException("Unable to initialize GLFW");
         }
+        ownsGlfw = true;
+        createHiddenWindow(false);
+        if (showImmediately) {
+            show();
+        }
+    }
 
+    /** Opens a companion window in the same GLFW session with its own drawable and current GL context. */
+    public Window createSplash(int splashWidth, int splashHeight) {
+        Window splash = new Window(title, splashWidth, splashHeight);
+        splash.createHiddenWindow(true);
+        return splash;
+    }
+
+    private void createHiddenWindow(boolean splash) {
         glfwDefaultWindowHints();
         glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-        glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
+        glfwWindowHint(GLFW_RESIZABLE, splash ? GLFW_FALSE : GLFW_TRUE);
+        glfwWindowHint(GLFW_DECORATED, splash ? GLFW_FALSE : GLFW_TRUE);
         glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
         glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
         glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
         glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
 
-        handle = glfwCreateWindow(width, height, title, MemoryUtil.NULL, MemoryUtil.NULL);
-        if (handle == MemoryUtil.NULL) {
-            throw new IllegalStateException("Failed to create GLFW window");
+        try (var stack = MemoryStack.stackPush()) {
+            var x = stack.callocInt(1);
+            var y = stack.callocInt(1);
+            var w = stack.callocInt(1);
+            var h = stack.callocInt(1);
+            long monitor = glfwGetPrimaryMonitor();
+            if (monitor != MemoryUtil.NULL) {
+                glfwGetMonitorWorkarea(monitor, x, y, w, h);
+            }
+            boolean hasWorkArea = w.get(0) > 0 && h.get(0) > 0;
+            if (splash && hasWorkArea) {
+                double fit = Math.min(1.0, Math.min((double) w.get(0) / width, (double) h.get(0) / height));
+                setInitialSize(Math.max(1, (int) (width * fit)), Math.max(1, (int) (height * fit)));
+            }
+            handle = glfwCreateWindow(width, height, title, MemoryUtil.NULL, MemoryUtil.NULL);
+            if (handle == MemoryUtil.NULL) {
+                throw new IllegalStateException("Failed to create GLFW window");
+            }
+            if (hasWorkArea && glfwGetPlatform() != GLFW_PLATFORM_WAYLAND) {
+                glfwSetWindowPos(handle, x.get(0) + (w.get(0) - width) / 2, y.get(0) + (h.get(0) - height) / 2);
+            }
         }
 
         glfwSetFramebufferSizeCallback(handle, (win, w, h) -> {
             width = w;
             height = h;
-            glViewport(0, 0, w, h);
+            if (glfwGetCurrentContext() == win) {
+                glViewport(0, 0, w, h);
+            }
         });
 
         // The key callback records the last key *pressed*, and nothing else — it does not decide what any
@@ -126,24 +170,32 @@ public class Window {
         // produced (shifted symbols, dead keys, non-Latin scripts), which no key code can reconstruct.
         glfwSetCharCallback(handle, (win, codepoint) -> typedText.appendCodePoint(codepoint));
 
-        try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
-            var pWidth = stack.mallocInt(1);
-            var pHeight = stack.mallocInt(1);
-            glfwGetWindowSize(handle, pWidth, pHeight);
-
-            var vidMode = glfwGetVideoMode(glfwGetPrimaryMonitor());
-            glfwSetWindowPos(
-                    handle,
-                    (vidMode.width() - pWidth.get(0)) / 2,
-                    (vidMode.height() - pHeight.get(0)) / 2
-            );
-        }
-
         glfwMakeContextCurrent(handle);
-        GL.createCapabilities();
+        capabilities = GL.createCapabilities();
+        try (var stack = MemoryStack.stackPush()) {
+            var framebufferWidth = stack.mallocInt(1);
+            var framebufferHeight = stack.mallocInt(1);
+            glfwGetFramebufferSize(handle, framebufferWidth, framebufferHeight);
+            width = framebufferWidth.get(0);
+            height = framebufferHeight.get(0);
+        }
         glViewport(0, 0, width, height);
 
         glfwSwapInterval(1);
+    }
+
+    /** Rebinds this window after rendering into the companion splash context. */
+    public void makeCurrent() {
+        glfwMakeContextCurrent(handle);
+        GL.setCapabilities(capabilities);
+        glViewport(0, 0, width, height);
+    }
+
+    public void show() {
+        if (maximizeOnShow) {
+            glfwMaximizeWindow(handle);
+            maximizeOnShow = false;
+        }
         glfwShowWindow(handle);
     }
 
@@ -200,10 +252,50 @@ public class Window {
         glfwSetCursor(handle, cursor);
     }
 
-    /** Fills the screen with the window, keeping its title bar: what an editor opens as. */
+    /** Fills the screen with the window, keeping its title bar. */
     public void maximize() {
-        if (!isFullscreen()) {
+        if (isFullscreen()) {
+            return;
+        }
+        // On Win32 maximizing a hidden window also makes it visible.
+        if (glfwGetPlatform() == GLFW_PLATFORM_WIN32 && glfwGetWindowAttrib(handle, GLFW_VISIBLE) == GLFW_FALSE) {
+            maximizeOnShow = true;
+        } else {
             glfwMaximizeWindow(handle);
+        }
+    }
+
+    /** Centers and sizes the window inside the usable desktop area. Returns its new size, or null if unavailable. */
+    public int[] fitPrimaryWorkArea() {
+        long monitor = glfwGetPrimaryMonitor();
+        if (isFullscreen() || monitor == MemoryUtil.NULL) {
+            return null;
+        }
+        try (var stack = MemoryStack.stackPush()) {
+            var x = stack.mallocInt(1);
+            var y = stack.mallocInt(1);
+            var w = stack.mallocInt(1);
+            var h = stack.mallocInt(1);
+            glfwGetMonitorWorkarea(monitor, x, y, w, h);
+            if (w.get(0) <= 0 || h.get(0) <= 0) {
+                return null;
+            }
+            int targetWidth = Math.round(w.get(0) * 0.85f);
+            int targetHeight = Math.round(h.get(0) * 0.85f);
+            setWindowedSize(targetWidth, targetHeight);
+            glfwSetWindowPos(handle, x.get(0) + (w.get(0) - targetWidth) / 2,
+                    y.get(0) + (h.get(0) - targetHeight) / 2);
+            return new int[] {targetWidth, targetHeight};
+        }
+    }
+
+    /** Platform UI scale for the monitor that currently contains the window. */
+    public float contentScale() {
+        try (var stack = MemoryStack.stackPush()) {
+            var x = stack.mallocFloat(1);
+            var y = stack.mallocFloat(1);
+            glfwGetWindowContentScale(handle, x, y);
+            return Math.min(x.get(0), y.get(0));
         }
     }
 
@@ -251,7 +343,7 @@ public class Window {
             return;
         }
         if (fullscreen) {
-            try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+            try (var stack = MemoryStack.stackPush()) {
                 var x = stack.mallocInt(1);
                 var y = stack.mallocInt(1);
                 glfwGetWindowPos(handle, x, y);
@@ -334,7 +426,7 @@ public class Window {
     }
 
     public double getCursorX() {
-        try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+        try (var stack = MemoryStack.stackPush()) {
             var x = stack.mallocDouble(1);
             glfwGetCursorPos(handle, x, null);
             return x.get(0);
@@ -342,7 +434,7 @@ public class Window {
     }
 
     public double getCursorY() {
-        try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+        try (var stack = MemoryStack.stackPush()) {
             var y = stack.mallocDouble(1);
             glfwGetCursorPos(handle, null, y);
             return y.get(0);
@@ -360,7 +452,7 @@ public class Window {
      * @param destination two floats, x then y
      */
     public void getCursorInFramebuffer(float[] destination) {
-        try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+        try (var stack = MemoryStack.stackPush()) {
             var cursorX = stack.mallocDouble(1);
             var cursorY = stack.mallocDouble(1);
             glfwGetCursorPos(handle, cursorX, cursorY);
@@ -400,10 +492,12 @@ public class Window {
         cursors.clear();
         glfwFreeCallbacks(handle);
         glfwDestroyWindow(handle);
-        glfwTerminate();
-        var callback = glfwSetErrorCallback(null);
-        if (callback != null) {
-            callback.free();
+        if (ownsGlfw) {
+            glfwTerminate();
+            var callback = glfwSetErrorCallback(null);
+            if (callback != null) {
+                callback.free();
+            }
         }
     }
 

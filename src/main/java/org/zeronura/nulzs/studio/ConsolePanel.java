@@ -30,6 +30,7 @@ final class ConsolePanel {
     private boolean follow = true;
     private String search = "";
     private long lastSeen;
+    private String problemSearch = "";
 
     ConsolePanel(StudioScene studio) {
         this.studio = studio;
@@ -57,25 +58,50 @@ final class ConsolePanel {
                 () -> showWarnings = !showWarnings);
         x = filter(ui, "consoleErr", Icon.ERROR, Theme.ERROR, log.errors(), x, bar, showErrors, () -> showErrors = !showErrors);
         x += 8f;
-        boolean followNow = ui.checkbox("consoleFollow", new Rect(x, bar.y(), 18f, bar.height()), follow);
-        follow = followNow;
-        ui.textIn("Follow", bar, x + 24f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
-        float searchWidth = Math.min(240f, bar.width() * 0.3f);
-        search = ui.searchField("consoleSearch", new Rect(bar.x() + bar.width() - searchWidth - 6f, bar.y() + 4f, searchWidth,
-                22f), search, "Filter");
+        if (bar.width() - x + bar.x() > 200f) {
+            follow = ui.checkbox("consoleFollow", new Rect(x, bar.y(), 68f, bar.height()), follow);
+            ui.textIn("Follow", bar, x + 22f, Theme.SMALL_SCALE, follow ? Theme.TEXT : Theme.TEXT_MUTED);
+            x += 76f;
+        }
+        float searchWidth = Math.min(240f, bar.x() + bar.width() - x - 8f);
+        if (searchWidth >= 60f) {
+            search = ui.searchField("consoleSearch", new Rect(bar.x() + bar.width() - searchWidth - 6f,
+                    bar.y() + 4f, searchWidth, 22f), search, "Filter");
+        }
 
         Rect body = new Rect(area.x(), area.y() + bar.height(), area.width(), area.height() - bar.height());
+        drawLines(ui, body, lines, search, false);
+    }
+
+    void drawProblems(Ui ui, Rect area) {
+        Rect bar = new Rect(area.x(), area.y(), area.width(), 30f);
+        ui.fill(bar, Theme.PANEL_HEADER);
+        ui.hline(bar.x(), bar.y() + bar.height() - 1f, bar.width(), Theme.BORDER);
+        int warnings = studio.console.warnings();
+        int errors = studio.console.errors();
+        float searchWidth = Math.min(210f, bar.width() * 0.36f);
+        String summary = errors + (errors == 1 ? " error" : " errors") + "   " + warnings + (warnings == 1 ? " warning" : " warnings");
+        ui.textIn(ui.fit(summary, bar.width() - searchWidth - 24f, Theme.SMALL_SCALE), bar,
+                bar.x() + 10f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+        problemSearch = ui.searchField("problemSearch", new Rect(bar.x() + bar.width() - searchWidth - 6f,
+                bar.y() + 4f, searchWidth, 22f), problemSearch, "Filter problems");
+        Rect body = new Rect(area.x(), area.y() + bar.height(), area.width(), area.height() - bar.height());
+        drawLines(ui, body, studio.console.snapshot(), problemSearch, true);
+    }
+
+    private void drawLines(Ui ui, Rect body, List<ConsoleLog.Line> lines, String filterText, boolean problems) {
+        String scrollId = problems ? "problems" : "console";
         ui.fill(body, Theme.FIELD);
         if (ui.pressed(body) || ui.rightPressed(body)) {
             studio.setFocus(StudioScene.Focus.CONSOLE);
         }
-        String needle = search.toLowerCase(Locale.ROOT);
+        String needle = filterText.toLowerCase(Locale.ROOT);
         List<ConsoleLog.Line> shown = new ArrayList<>();
         for (ConsoleLog.Line line : lines) {
             boolean levelShown = switch (line.level()) {
-                case INFO -> showInfo;
-                case WARNING -> showWarnings;
-                case ERROR -> showErrors;
+                case INFO -> !problems && showInfo;
+                case WARNING -> problems || showWarnings;
+                case ERROR -> problems || showErrors;
             };
             if (levelShown && (needle.isEmpty() || line.text().toLowerCase(Locale.ROOT).contains(needle))) {
                 shown.add(line);
@@ -84,11 +110,11 @@ final class ConsolePanel {
         float rowHeight = 19f;
         float content = shown.size() * rowHeight + 8f;
         ConsoleLog.Line newest = lines.isEmpty() ? null : lines.getLast();
-        if (follow && newest != null && newest.id() != lastSeen) {
+        if (!problems && follow && newest != null && newest.id() != lastSeen) {
             ui.setScroll("console", Math.max(0f, content - body.height()));
         }
-        lastSeen = newest == null ? 0 : newest.id();
-        float scroll = ui.beginScroll("console", body, content);
+        if (!problems) lastSeen = newest == null ? 0 : newest.id();
+        float scroll = ui.beginScroll(scrollId, body, content);
         int first = Math.max(0, (int) ((scroll - 4f) / rowHeight));
         int last = Math.min(shown.size() - 1, (int) ((scroll + body.height()) / rowHeight) + 1);
         for (int i = first; i <= last; i++) {
@@ -110,7 +136,7 @@ final class ConsolePanel {
                 case ERROR -> Icon.ERROR;
             };
             if (icon != null) {
-                icon.draw(ui.gui, row.x() + 6f, row.centerY() - 6f, 12f, color);
+                icon.draw(ui, row.x() + 6f, row.centerY() - 6f, 12f, color);
             }
             String time = String.format(Locale.ROOT, "%6.1f", line.time());
             float textY = row.centerY() - ui.textHeight(1.38f) * 0.5f;
@@ -128,8 +154,8 @@ final class ConsolePanel {
             }
             if (ui.rightPressed(row)) {
                 Menu.openAtPointer(ui, "consoleMenu", List.of(
-                        new Menu.Command("Copy Line", () -> ui.input.setClipboard(line.text())),
-                        new Menu.Command("Copy All", () -> {
+                        new Menu.Command(Icon.COPY, "Copy Line", () -> ui.input.setClipboard(line.text())),
+                        new Menu.Command(Icon.COPY, "Copy All", () -> {
                             StringBuilder all = new StringBuilder();
                             for (ConsoleLog.Line l : shown) {
                                 all.append(l.text()).append('\n');
@@ -137,14 +163,14 @@ final class ConsolePanel {
                             ui.input.setClipboard(all.toString());
                         }),
                         Menu.SEPARATOR,
-                        new Menu.Command("Clear", log::clear)));
+                        new Menu.Command(Icon.TRASH, "Clear Console", studio.console::clear)));
             }
         }
         if (shown.isEmpty()) {
-            ui.text("Nothing here yet. Compiling, playing and running the game print here.", body.x() + 12f,
-                    body.y() + 12f, Theme.SMALL_SCALE, Theme.TEXT_DISABLED);
+            String message = !needle.isEmpty() ? "No matching entries" : problems ? "No warnings or errors" : "No console entries";
+            ui.textCentered(message, body, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
         }
-        ui.endScroll("console", body, content);
+        ui.endScroll(scrollId, body, content);
     }
 
     private float filter(Ui ui, String id, Icon icon, Color color, int count, float x, Rect bar, boolean on, Runnable flip) {
@@ -156,7 +182,7 @@ final class ConsolePanel {
         } else if (ui.hover(r)) {
             ui.gui.rounded(r, Theme.RADIUS, Theme.HOVER);
         }
-        icon.draw(ui.gui, r.x() + 6f, r.centerY() - 7f, 14f, on ? color : Theme.TEXT_DISABLED);
+        icon.draw(ui, r.x() + 6f, r.centerY() - 7f, 14f, on ? color : Theme.TEXT_DISABLED);
         ui.textIn(label, r, r.x() + 26f, Theme.SMALL_SCALE, on ? Theme.TEXT : Theme.TEXT_DISABLED);
         if (ui.clicked(id, r)) {
             flip.run();

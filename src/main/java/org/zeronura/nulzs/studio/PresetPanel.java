@@ -559,7 +559,7 @@ final class PresetPanel {
 
     private float listGroup(Ui ui, Rect area, float y, String title, Icon icon, List<Preset> presets, Preset.Kind kind) {
         Rect header = new Rect(area.x(), y, area.width(), 28f);
-        icon.draw(ui.gui, header.x() + 10f, header.centerY() - 7f, 14f, Theme.TEXT_MUTED);
+        icon.drawInRow(ui, header.x() + 10f, header, Theme.TEXT_MUTED);
         ui.textIn(title, header, header.x() + 30f, Theme.TEXT_BRIGHT);
         Rect add = new Rect(header.x() + header.width() - 28f, header.y() + 3f, 22f, 22f);
         if (ui.iconButton("presetAdd:" + kind, Icon.PLUS, add, "New " + kind.label.toLowerCase() + " preset", false)) {
@@ -584,19 +584,19 @@ final class PresetPanel {
                 ui.tooltip("presetCount:" + preset.name, new Rect(row.x() + row.width() - countWidth, row.y(), countWidth, row.height()),
                         "How many on the map are copies of it");
             }
-            Icon.CIRCLE.draw(ui.gui, row.x() + 6f, row.centerY() - 5f, 10f, open ? Theme.ACCENT : Theme.TEXT_DISABLED);
+            Icon.CIRCLE.draw(ui, row.x() + 6f, row.centerY() - 5f, 10f, open ? Theme.ACCENT : Theme.TEXT_DISABLED);
             if (ui.clicked("presetRow:" + preset.name, row) && !open) {
                 open(preset.name);
             }
             if (ui.rightClicked(row)) {
                 Menu.openAtPointer(ui, "presetMenu", List.of(
-                        new Menu.Command("Open", () -> open(preset.name)),
-                        new Menu.Command("Duplicate", () -> duplicate(preset)),
-                        new Menu.Command("Rename...", () -> renameDialog(preset)),
+                        new Menu.Command(Icon.FOLDER_OPEN, "Open", () -> open(preset.name)),
+                        new Menu.Command(Icon.COPY, "Duplicate", () -> duplicate(preset)),
+                        new Menu.Command(Icon.PENCIL, "Rename...", () -> renameDialog(preset)),
                         Menu.SEPARATOR,
-                        new Menu.Command("Place on the Map", () -> studio.startPlaceTool(preset.name)),
+                        new Menu.Command(Icon.TERRAIN, "Place on the Map", () -> studio.startPlaceTool(preset.name)),
                         Menu.SEPARATOR,
-                        new Menu.Command("Delete...", () -> deleteDialog(preset))));
+                        new Menu.Command(Icon.TRASH, "Delete...", () -> deleteDialog(preset))));
             }
             y += Theme.ROW;
         }
@@ -868,7 +868,7 @@ final class PresetPanel {
         row(ui, label, tooltip, field -> {
             ui.gui.rounded(field, Theme.RADIUS, ui.hover(field) ? Theme.HOVER : Theme.FIELD);
             ui.gui.roundedOutline(field, Theme.RADIUS, 1f, Theme.FIELD_BORDER);
-            Icon.IMAGE.draw(ui.gui, field.x() + 5f, field.centerY() - 7f, 14f, Theme.TEXT_MUTED);
+            Icon.IMAGE.drawInRow(ui, field.x() + 5f, field, Theme.TEXT_MUTED);
             String shown = value == null || value.isBlank() ? "None" : Path.of(value).getFileName().toString();
             ui.textIn(ui.fit(shown, field.width() - 30f, Theme.SMALL_SCALE), field, field.x() + 24f, Theme.SMALL_SCALE, Theme.TEXT);
             if (value != null) {
