@@ -39,7 +39,7 @@ public final class Branding {
                 memFree(png);
             }
         } catch (IOException | RuntimeException e) {
-            System.err.println("[Nulzs] Brand artwork: " + e.getMessage());
+            System.err.println("[Ryu3D] Brand artwork: " + e.getMessage());
             return null;
         }
     }
@@ -72,7 +72,7 @@ public final class Branding {
                 memFree(png);
             }
         } catch (IOException e) {
-            System.err.println("[Nulzs] Application icon: " + e.getMessage());
+            System.err.println("[Ryu3D] Application icon: " + e.getMessage());
         }
     }
 

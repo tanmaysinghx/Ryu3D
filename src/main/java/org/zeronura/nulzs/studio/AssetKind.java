@@ -90,6 +90,7 @@ enum AssetKind {
             }
             String text = new String(head, java.nio.charset.StandardCharsets.UTF_8);
             boolean geometry = text.contains("\"geometry\": {") || text.contains("\"geometry\":{")
+                    || text.contains("\"Ryu3D Geometry Nodes Tool\"")
                     || text.contains("\"Nulzs Game Engine Geometry Nodes Tool\"")
                     || text.contains("\"GameEngine Geometry Nodes Tool\""); // written before the rename
             PACKAGES.put(path, new Object[]{modified, geometry});

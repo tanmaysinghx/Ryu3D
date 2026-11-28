@@ -687,7 +687,7 @@ final class NodeGraph {
         Map<String, Object> json = new LinkedHashMap<>();
         json.put("format", "zeronura-node-package");
         json.put("version", 1L);
-        json.put("blender", kind == Kind.GEOMETRY ? "Nulzs Game Engine Geometry Nodes Tool" : "Nulzs Game Engine Shader Tool");
+        json.put("blender", kind == Kind.GEOMETRY ? "Ryu3D Geometry Nodes Tool" : "Ryu3D Shader Tool");
         json.put("source", file.getFileName().toString());
         json.put("fps", 24.0);
         json.put("roots", new ArrayList<>());

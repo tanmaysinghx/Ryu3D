@@ -94,7 +94,7 @@ public final class ProjectHub implements Game {
                 gui.image(dragon, new Rect(margin, margin, 94f, 94f), Color.WHITE);
                 titleX += 112f;
             }
-            gui.text("Nulzs Game Engine", titleX, margin + 4f, 6f, Color.WHITE);
+            gui.text("Ryu3D", titleX, margin + 4f, 6f, Color.WHITE);
             gui.text("Project Hub", titleX, margin + gui.textHeight(6f) + 16f, 3f, ACCENT);
 
             float top = margin + 170f;

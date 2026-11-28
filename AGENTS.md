@@ -1,10 +1,10 @@
-# Nulzs Game Engine
+# Ryu3D
 
-Nulzs is a Java 25 and LWJGL game engine with a custom 2D and 3D editor. The editor lives in `src/main/java/org/zeronura/nulzs/studio`. Run the suite with `mvn test` and open a project with `./engine editor <Project>`.
+Ryu3D is a Java 25 and LWJGL game engine with a custom 2D and 3D editor. The editor lives in `src/main/java/org/zeronura/nulzs/studio`. Run the suite with `mvn test` and open a project with `./engine editor <Project>`.
 
 ## Editor design
 
-- Use a compact, legible layout suited to long editing sessions. Unity and Blender are references for clarity, density, and recognizable controls. Keep the Nulzs visual identity original.
+- Use a compact, legible layout suited to long editing sessions. Unity and Blender are references for clarity, density, and recognizable controls. Keep the Ryu3D visual identity original.
 - Keep ordinary command icons neutral. Use graphite surfaces, cool blue focus and selection, and the outlined dragon as the engine mark. Preserve meaningful colors for axes, asset types, playback, and diagnostics.
 - Reuse the shared editor icons and theme. Give new commands a recognizable glyph, keep labels and shortcuts legible, and check the result at 100% and Retina interface scales.
 - Keep project data and existing editor workflows intact when changing the presentation.
@@ -17,7 +17,7 @@ Nulzs is a Java 25 and LWJGL game engine with a custom 2D and 3D editor. The edi
 | Menu coverage | One brand icon leads the text-only menu bar. Command rows, submenus, and context menus use the shared icons. Very narrow windows group the menus under Menus. |
 | Editor icon redesign | The menus, toolbar, tabs, hierarchy, asset browser, inspector, and pickers share an antialiased, optically sized icon atlas. Standard icons and controls align across panels. Blue marks focused or checked states. Scene tools and entity types use semantic tints. |
 | Editor workspace | The Scene view has a left tool shelf, a neutral editing background, and a six-sided camera compass. The Hierarchy and Inspector share a resizable right dock. The collapsible bottom dock remembers its selected tray and size. Problems shows searchable warnings and errors with source links. Performance charts the last 120 editor frames and reports frame time and JVM heap usage. |
-| Phase 1 · Asset pipeline | Sprite textures have stable IDs, move and rename support, legacy path resolution, and per-image Smooth or Pixel Art filtering in the Inspector. Further import settings, dependency views, and model and sound support are pending. |
+| Phase 1 · Asset pipeline | Sprite textures have stable IDs, move and rename support, legacy path resolution, and per-image Smooth or Pixel Art filtering in the Inspector. The image Inspector lists Sprite2D usages across project scenes, includes unsaved edits, and opens the selected entity. Further import settings and model and sound support are pending. |
 
 ## Updating the icons
 

@@ -76,7 +76,7 @@ public final class GameEngine {
         }
 
         Path root = Projects.DEFAULT_ROOT;
-        EngineConfig hubConfig = EngineConfig.defaults().withTitle("Nulzs Game Engine - Project Hub");
+        EngineConfig hubConfig = EngineConfig.defaults().withTitle("Ryu3D - Project Hub");
         String problem = null;
 
         if (openEditor || (!openHub && projectName == null
