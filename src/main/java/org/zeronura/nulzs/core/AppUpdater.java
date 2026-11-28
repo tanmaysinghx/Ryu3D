@@ -117,7 +117,7 @@ public final class AppUpdater {
             throw new IOException("Release " + release.tag() + " has no downloadable package");
         }
 
-        Path stageDir = Path.of("saves/updates", release.version()).toAbsolutePath();
+        Path stageDir = WorkspacePaths.resolve("saves", "updates", release.version()).toAbsolutePath();
         Files.createDirectories(stageDir);
 
         HttpClient client = HttpClient.newBuilder()
@@ -158,8 +158,14 @@ public final class AppUpdater {
 
         state = State.APPLYING;
         statusText = "Preparing restart...";
-        Path appDir = Path.of("").toAbsolutePath();
-        launchDetachedUpdater(stageDir, appDir, targetFile, assetName, relaunchArgs);
+        if (assetName.endsWith(".dmg")) {
+            new ProcessBuilder("open", targetFile.toString()).start();
+        } else if (assetName.endsWith(".exe")) {
+            new ProcessBuilder("cmd.exe", "/c", "start", "", targetFile.toString()).start();
+        } else {
+            Path appDir = Path.of("").toAbsolutePath();
+            launchDetachedUpdater(stageDir, appDir, targetFile, assetName, relaunchArgs);
+        }
         statusText = "Restarting Ryu3D...";
         if (onReadyToExit != null) {
             onReadyToExit.run();

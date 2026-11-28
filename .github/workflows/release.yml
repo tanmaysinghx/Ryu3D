@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (without leading 'v', e.g. 0.1.0)"
+        description: "Release version (without leading 'v', e.g. 0.3.0)"
         required: true
         type: string
       prerelease:
@@ -21,8 +21,12 @@ permissions:
 
 jobs:
   release:
-    name: Build & Publish Release
+    name: Build & Publish Library Release
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
 
     steps:
       - name: Checkout repository
@@ -131,3 +135,153 @@ jobs:
             dist/ryu3d-${{ steps.meta.outputs.version }}-sdk.zip
             dist/ryu3d-${{ steps.meta.outputs.version }}-sdk.tar.gz
             dist/SHA256SUMS.txt
+
+  installers:
+    name: Build Native Installer (${{ matrix.os }})
+    needs: release
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Set Maven project version
+        shell: bash
+        run: |
+          python3 -c "
+          import pathlib, re
+          p = pathlib.Path('pom.xml')
+          s = p.read_text()
+          s = re.sub(r'(<artifactId>nulzs-game-engine</artifactId>\s*<version>)[^<]+(</version>)', r'\g<1>${{ needs.release.outputs.version }}\2', s, count=1)
+          p.write_text(s)
+          "
+
+      - name: Package JAR and dependencies
+        run: mvn -B -DskipTests package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/jpackage-input
+
+      - name: Stage jpackage input
+        shell: bash
+        run: |
+          VERSION="${{ needs.release.outputs.version }}"
+          cp "target/nulzs-game-engine-${VERSION}.jar" "target/jpackage-input/"
+          mkdir -p dist
+
+      - name: Build macOS DMG installer
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          VERSION="${{ needs.release.outputs.version }}"
+          mkdir -p target/Ryu3D.iconset
+          for sz in 16 32 64 128 256 512; do
+            sips -z $sz $sz src/main/resources/branding/nulzs-icon.png --out "target/Ryu3D.iconset/icon_${sz}x${sz}.png" >/dev/null
+          done
+          cp target/Ryu3D.iconset/icon_32x32.png target/Ryu3D.iconset/icon_16x16@2x.png
+          cp target/Ryu3D.iconset/icon_64x64.png target/Ryu3D.iconset/icon_32x32@2x.png
+          cp target/Ryu3D.iconset/icon_256x256.png target/Ryu3D.iconset/icon_128x128@2x.png
+          cp target/Ryu3D.iconset/icon_512x512.png target/Ryu3D.iconset/icon_256x256@2x.png
+          cp src/main/resources/branding/nulzs-icon.png target/Ryu3D.iconset/icon_512x512@2x.png
+          iconutil -c icns target/Ryu3D.iconset -o target/Ryu3D.icns
+
+          jpackage \
+            --type dmg \
+            --name "Ryu3D" \
+            --app-version "${VERSION}" \
+            --vendor "Ryu3D" \
+            --description "Ryu3D 2D & 3D Game Engine and Studio" \
+            --icon target/Ryu3D.icns \
+            --input target/jpackage-input \
+            --main-jar "nulzs-game-engine-${VERSION}.jar" \
+            --main-class org.zeronura.nulzs.GameEngine \
+            --arguments "--hub" \
+            --java-options "--enable-native-access=ALL-UNNAMED" \
+            --java-options "--sun-misc-unsafe-memory-access=allow" \
+            --java-options "-XstartOnFirstThread" \
+            --java-options "-Dryu3d.app=true" \
+            --mac-package-name "Ryu3D" \
+            --license-file LICENSE \
+            --dest dist/
+
+          mv dist/Ryu3D-*.dmg "dist/Ryu3D-${VERSION}-macOS-arm64.dmg"
+          ls -lh dist/
+
+      - name: Build Windows EXE installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          VERSION="${{ needs.release.outputs.version }}"
+          python3 -c "
+          import pathlib, struct
+          png = pathlib.Path('src/main/resources/branding/nulzs-icon.png').read_bytes()
+          header = struct.pack('<HHH', 0, 1, 1)
+          entry = struct.pack('<BBBBHHII', 0, 0, 0, 0, 1, 32, len(png), 22)
+          pathlib.Path('target/Ryu3D.ico').write_bytes(header + entry + png)
+          "
+          jpackage \
+            --type exe \
+            --name "Ryu3D" \
+            --app-version "${VERSION}" \
+            --vendor "Ryu3D" \
+            --description "Ryu3D 2D & 3D Game Engine and Studio" \
+            --icon target/Ryu3D.ico \
+            --input target/jpackage-input \
+            --main-jar "nulzs-game-engine-${VERSION}.jar" \
+            --main-class org.zeronura.nulzs.GameEngine \
+            --arguments "--hub" \
+            --java-options "--enable-native-access=ALL-UNNAMED" \
+            --java-options "--sun-misc-unsafe-memory-access=allow" \
+            --java-options "-Dryu3d.app=true" \
+            --win-dir-chooser \
+            --win-menu \
+            --win-shortcut \
+            --license-file LICENSE \
+            --dest dist/
+
+          mv dist/Ryu3D-*.exe "dist/Ryu3D-${VERSION}-Windows-x64.exe"
+          ls -lh dist/
+
+      - name: Build Linux DEB installer
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          VERSION="${{ needs.release.outputs.version }}"
+          jpackage \
+            --type deb \
+            --name "ryu3d" \
+            --app-version "${VERSION}" \
+            --vendor "Ryu3D" \
+            --description "Ryu3D 2D & 3D Game Engine and Studio" \
+            --icon src/main/resources/branding/nulzs-icon.png \
+            --input target/jpackage-input \
+            --main-jar "nulzs-game-engine-${VERSION}.jar" \
+            --main-class org.zeronura.nulzs.GameEngine \
+            --arguments "--hub" \
+            --java-options "--enable-native-access=ALL-UNNAMED" \
+            --java-options "--sun-misc-unsafe-memory-access=allow" \
+            --java-options "-Dryu3d.app=true" \
+            --linux-shortcut \
+            --linux-menu-group "Development" \
+            --license-file LICENSE \
+            --dest dist/
+
+          mv dist/ryu3d_*.deb "dist/Ryu3D-${VERSION}-Linux-x64.deb"
+          ls -lh dist/
+
+      - name: Attach native installer to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.release.outputs.tag }}
+          files: |
+            dist/Ryu3D-*.dmg
+            dist/Ryu3D-*.exe
+            dist/Ryu3D-*.deb

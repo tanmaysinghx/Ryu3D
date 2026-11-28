@@ -13,7 +13,7 @@ import java.util.Properties;
 public final class TermsAgreement {
 
     public static final String TERMS_VERSION = "1.0";
-    private static final Path PREFS_FILE = Path.of("saves/update.properties");
+    private static final Path PREFS_FILE = WorkspacePaths.resolve("saves", "update.properties");
 
     public static final String TEXT = """
             # Ryu3D End-User License & Terms Agreement

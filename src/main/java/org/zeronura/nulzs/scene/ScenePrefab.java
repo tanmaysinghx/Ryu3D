@@ -1,5 +1,6 @@
 package org.zeronura.nulzs.scene;
 
+import org.zeronura.nulzs.core.Assets;
 import org.zeronura.nulzs.data.Json;
 
 import java.io.IOException;
@@ -25,6 +26,11 @@ public final class ScenePrefab {
 
     public static void save(Path file, Entity root, Map<Entity, String> treeIds, String sourceAsset,
                             ClassLoader loader) throws IOException {
+        save(file, root, treeIds, sourceAsset, loader, null);
+    }
+
+    public static void save(Path file, Entity root, Map<Entity, String> treeIds, String sourceAsset,
+                            ClassLoader loader, Assets assets) throws IOException {
         List<Object> entities = new ArrayList<>();
         SceneFile.serialize(root, treeIds::get, entities);
         Path folder = file.toAbsolutePath().getParent();
@@ -37,9 +43,16 @@ public final class ScenePrefab {
             Files.deleteIfExists(temp);
         }
         if (sourceAsset != null) {
+            String id;
+            try {
+                id = assets == null ? null : assets.trackPrefab(file);
+            } catch (IOException e) {
+                Files.deleteIfExists(file);
+                throw e;
+            }
             Map<String, Entity> members = new HashMap<>();
-            treeIds.forEach((entity, id) -> members.put(id, entity));
-            bind(sourceAsset, Json.objects(Map.of("entities", entities), "entities"), members, loader);
+            treeIds.forEach((entity, memberId) -> members.put(memberId, entity));
+            bind(sourceAsset, id, Json.objects(Map.of("entities", entities), "entities"), members, loader);
         }
     }
 
@@ -49,21 +62,25 @@ public final class ScenePrefab {
     }
 
     public static Entity load(Path file, ClassLoader loader, String sourceAsset) throws IOException {
+        return load(file, loader, sourceAsset, null);
+    }
+
+    public static Entity load(Path file, ClassLoader loader, String sourceAsset, Assets assets) throws IOException {
         var entries = Json.objects(read(file), "entities");
         List<String> problems = new ArrayList<>();
         Map<String, Entity> members = new HashMap<>();
         var roots = SceneFile.buildEntities(entries, loader, members, new HashMap<>(), false, problems);
         if (!problems.isEmpty()) throw new IOException(problems.getFirst());
         if (sourceAsset != null) {
-            bind(sourceAsset, entries, members, loader);
+            bind(sourceAsset, assets == null ? null : assets.trackPrefab(file), entries, members, loader);
         }
         return roots.getFirst();
     }
 
-    private static void bind(String asset, List<Map<String, Object>> entries, Map<String, Entity> members, ClassLoader loader) {
+    private static void bind(String asset, String id, List<Map<String, Object>> entries, Map<String, Entity> members, ClassLoader loader) {
         for (var entry : entries) {
             var link = PrefabLinks.link(asset, entry, loader);
-            members.get(link.node()).prefab = link;
+            members.get(link.node()).prefab = link.at(asset, id);
         }
     }
 

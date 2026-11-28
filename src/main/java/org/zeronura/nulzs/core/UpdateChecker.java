@@ -29,7 +29,7 @@ public final class UpdateChecker {
 
     public static final String LATEST_RELEASE_URL = "https://api.github.com/repos/tanmaysinghx/Ryu3D/releases/latest";
     public static final String RELEASES_PAGE_URL = "https://github.com/tanmaysinghx/Ryu3D/releases";
-    private static final Path PREFS_FILE = Path.of("saves/update.properties");
+    private static final Path PREFS_FILE = WorkspacePaths.resolve("saves", "update.properties");
 
     private UpdateChecker() {
     }
@@ -45,13 +45,21 @@ public final class UpdateChecker {
             String sdkZipName,
             String jarUrl,
             String jarName,
+            String installerUrl,
+            String installerName,
             String checksumsUrl) {
 
         public String preferredAssetUrl() {
+            if (Boolean.getBoolean("ryu3d.app") && installerUrl != null) {
+                return installerUrl;
+            }
             return sdkZipUrl != null ? sdkZipUrl : jarUrl;
         }
 
         public String preferredAssetName() {
+            if (Boolean.getBoolean("ryu3d.app") && installerName != null) {
+                return installerName;
+            }
             return sdkZipUrl != null ? sdkZipName : jarName;
         }
     }
@@ -117,7 +125,11 @@ public final class UpdateChecker {
         String sdkZipName = null;
         String jarUrl = null;
         String jarName = null;
+        String installerUrl = null;
+        String installerName = null;
         String checksumsUrl = null;
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        String wantedExt = os.contains("mac") ? ".dmg" : os.contains("win") ? ".exe" : ".deb";
         Object assetsObj = root.get("assets");
         if (assetsObj instanceof List<?> assets) {
             for (Object entry : assets) {
@@ -131,6 +143,9 @@ public final class UpdateChecker {
                 }
                 if (assetName.equals("SHA256SUMS.txt")) {
                     checksumsUrl = url;
+                } else if (assetName.endsWith(wantedExt)) {
+                    installerUrl = url;
+                    installerName = assetName;
                 } else if (assetName.endsWith("-sdk.zip")) {
                     sdkZipUrl = url;
                     sdkZipName = assetName;
@@ -140,7 +155,8 @@ public final class UpdateChecker {
                 }
             }
         }
-        return new ReleaseInfo(tag, version, name, notes, htmlUrl, sdkZipUrl, sdkZipName, jarUrl, jarName, checksumsUrl);
+        return new ReleaseInfo(tag, version, name, notes, htmlUrl, sdkZipUrl, sdkZipName,
+                jarUrl, jarName, installerUrl, installerName, checksumsUrl);
     }
 
     /** Parses {@code SHA256SUMS.txt} lines ({@code <hex>  <filename>}) into a filename-to-hash map. */

@@ -264,7 +264,7 @@ public final class UserSettings {
     public static Path fileFor(EngineConfig config) {
         String slug = config.title().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("(^-|-$)", "");
-        return Path.of("saves", "settings", (slug.isEmpty() ? "game" : slug) + ".properties");
+        return WorkspacePaths.resolve("saves", "settings", (slug.isEmpty() ? "game" : slug) + ".properties");
     }
 
     public static UserSettings load(Path file, EngineConfig config) {

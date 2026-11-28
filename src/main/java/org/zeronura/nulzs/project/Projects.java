@@ -1,5 +1,7 @@
 package org.zeronura.nulzs.project;
 
+import org.zeronura.nulzs.core.WorkspacePaths;
+
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
@@ -17,10 +19,10 @@ import java.util.stream.Stream;
 public final class Projects {
 
     /** Where projects live, relative to the engine's working directory. */
-    public static final Path DEFAULT_ROOT = Path.of("projects");
+    public static final Path DEFAULT_ROOT = WorkspacePaths.resolve("projects");
 
     /** Engine-wide settings, currently just the default project. */
-    public static final Path SETTINGS_FILE = Path.of("engine.properties");
+    public static final Path SETTINGS_FILE = WorkspacePaths.resolve("engine.properties");
 
     private static final String ACTIVE_PROJECT = "activeProject";
 

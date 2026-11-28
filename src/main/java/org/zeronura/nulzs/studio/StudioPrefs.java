@@ -1,5 +1,7 @@
 package org.zeronura.nulzs.studio;
 
+import org.zeronura.nulzs.core.WorkspacePaths;
+
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -10,7 +12,7 @@ import java.util.Properties;
 /** The editor's own settings, kept between runs: the layout, the last project and scene, tools and options. */
 final class StudioPrefs {
 
-    static final Path FILE = Path.of("saves", "settings", "editor-preferences.properties");
+    static final Path FILE = WorkspacePaths.resolve("saves", "settings", "editor-preferences.properties");
 
     float uiScale = Float.NaN;
     String lastProject;
