@@ -89,11 +89,23 @@ The **Project Hub** lists your projects, launches or opens them in the editor, c
 ```
 
 **Scene prefabs.** Right-click an entity in the Hierarchy and choose **Save as Prefab**.
-The Project tray reveals the new file in `assets/prefabs/`. Drag it into a scene or choose
-**Add to Scene** in the Inspector. Each placement creates an independent copy of the entity and
-its children. Component fields and signals can refer to other members of that copy. Assign any
-scene-specific targets after placement. Undo removes the whole placement in one step.
+Drag the resulting file from the Project tray into a scene, or choose **Add to Scene** in the Inspector.
+The original and each new placement link to the project-relative prefab path. Each placement has its own
+entity IDs and internal wiring. Undo removes the whole placement in one step.
 
+Select a linked entity or child to see its **Prefab Instance** section. **Apply to Prefab** writes that member’s
+listed overrides to the source. Other instances inherit those properties unless they have their own overrides.
+**Revert** restores that member’s inherited values and supports Undo. The editor and game load current defaults
+when opening a scene. After editing a prefab file externally, right-click in the Project tray and choose **Refresh**.
+
+Select a prefab in the Project tray to see **Inspector > Used By**. Each row opens one linked placement.
+The override count includes the root and its linked children. Nested placements have their own rows.
+Results include unsaved changes in the current scene.
+
+Linked properties include tags, active state, child names and transforms, and the enabled state and ordinary
+editable fields of a component type that occurs once on the entity. Each instance keeps its root name and
+transform, hierarchy, component layout, entity references, and signals. Older placements without link metadata
+remain independent. If a source file is unavailable, the scene opens with its last saved values.
 
 | Panel | Purpose |
 | --- | --- |

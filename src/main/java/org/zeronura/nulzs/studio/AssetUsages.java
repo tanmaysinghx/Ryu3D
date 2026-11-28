@@ -5,6 +5,7 @@ import org.zeronura.nulzs.data.Json;
 import org.zeronura.nulzs.graphics2d.Sprite2D;
 import org.zeronura.nulzs.scene.Entity;
 import org.zeronura.nulzs.scene.SceneFile;
+import org.zeronura.nulzs.scene.PrefabLinks;
 
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
@@ -26,29 +27,33 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/** Read-only sprite dependencies. The worker reads saved JSON, while the editor owns the live document. */
-final class SpriteUsages implements AutoCloseable {
-    record Use(Path scene, String id, String name) {}
-    record Index(Map<Path, List<Use>> images, List<Path> unreadable) {}
+/** Scene usages for sprites and linked prefabs. The worker reads saved JSON, while the editor owns the live document. */
+final class AssetUsages implements AutoCloseable {
+    record Use(Path scene, String id, String name, int overrides, boolean detached) {
+        Use(Path scene, String id, String name) { this(scene, id, name, 0, false); }
+    }
+    record Index(Map<Path, List<Use>> images, Map<Path, List<Use>> prefabs, List<Path> unreadable) {}
     record Results(List<Use> uses, boolean searching, List<Path> unreadable) {}
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(
-            Thread.ofPlatform().name("sprite-usage-index").daemon().factory());
+            Thread.ofPlatform().name("asset-usage-index").daemon().factory());
     private Future<Index> pending;
     private Index index;
     private int assetRevision = -1;
     private SceneDocument cachedDoc;
     private int docRevision;
     private Path cachedFile;
-    private Path cachedImage;
+    private Path cachedAsset;
+    private ClassLoader indexedLoader;
     private Results cached;
 
-    Results find(Path root, Assets assets, Path image, SceneDocument doc) {
+    Results find(Path root, Assets assets, Path asset, AssetKind kind, SceneDocument doc, ClassLoader loader) {
         int revision = assets.revision("");
-        if (assetRevision != revision) {
+        if (assetRevision != revision || indexedLoader != loader) {
+            indexedLoader = loader;
             if (pending != null) pending.cancel(true);
             List<Path> roots = assets.roots();
-            pending = worker.submit(() -> scan(root, new Assets(roots, () -> false)));
+            pending = worker.submit(() -> scan(root, new Assets(roots, () -> false), loader));
             index = null;
             cached = null;
             assetRevision = revision;
@@ -57,7 +62,7 @@ final class SpriteUsages implements AutoCloseable {
             try {
                 index = pending.get();
             } catch (ExecutionException e) {
-                index = new Index(Map.of(), List.of(root));
+                index = new Index(Map.of(), Map.of(), List.of(root));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new CancellationException();
@@ -66,28 +71,35 @@ final class SpriteUsages implements AutoCloseable {
             cached = null;
         }
         Path file = normalize(doc.file);
-        image = normalize(image);
+        asset = normalize(asset);
         if (cached == null || !doc.recording || cachedDoc != doc || docRevision != doc.revision
-                || !Objects.equals(file, cachedFile) || !image.equals(cachedImage)) {
+                || !Objects.equals(file, cachedFile) || !asset.equals(cachedAsset)) {
             List<Use> uses = new ArrayList<>();
-            for (Entity entity : doc.scene.entities()) {
-                if (usesImage(entity, image, assets)) {
-                    uses.add(new Use(file, doc.idOf(entity), entity.name()));
+            if (kind == AssetKind.PREFAB) {
+                uses.addAll(PrefabUsages.live(root, asset, doc));
+            } else {
+                for (Entity entity : doc.scene.entities()) {
+                    if (usesImage(entity, asset, assets)) uses.add(new Use(file, doc.idOf(entity), entity.name()));
                 }
             }
             if (index != null) {
-                for (Use use : index.images.getOrDefault(image, List.of())) {
+                var entries = kind == AssetKind.PREFAB ? index.prefabs : index.images;
+                for (Use use : entries.getOrDefault(asset, List.of())) {
                     if (!use.scene.equals(file)) uses.add(use);
                 }
             }
             cached = new Results(List.copyOf(uses), index == null, index == null ? List.of()
                     : index.unreadable.stream().filter(path -> !path.equals(file)).toList());
-            cachedImage = image;
+            cachedAsset = asset;
             cachedFile = file;
             cachedDoc = doc;
             docRevision = doc.revision;
         }
         return cached;
+    }
+
+    void invalidate() {
+        assetRevision = -1;
     }
 
     static boolean usesImage(Entity entity, Path image, Assets assets) {
@@ -111,8 +123,9 @@ final class SpriteUsages implements AutoCloseable {
         return file == null ? null : file.toAbsolutePath().normalize();
     }
 
-    static Index scan(Path root, Assets resolver) {
+    static Index scan(Path root, Assets resolver, ClassLoader loader) {
         Map<Path, List<Use>> images = new HashMap<>();
+        Map<Path, List<Use>> prefabs = new HashMap<>();
         List<Path> unreadable = new ArrayList<>();
         try {
             Files.walkFileTree(root, new SimpleFileVisitor<>() {
@@ -121,7 +134,11 @@ final class SpriteUsages implements AutoCloseable {
                     if (Thread.currentThread().isInterrupted()) return FileVisitResult.TERMINATE;
                     if (file.toString().endsWith(SceneFile.EXTENSION) && Files.isRegularFile(file)) {
                         try {
-                            indexScene(normalize(file), resolver, images);
+                            var saved = SceneFile.read(file);
+                            PrefabLinks.refresh(saved, root, loader, null);
+                            var entities = Json.objects(saved, "entities");
+                            indexImages(normalize(file), entities, resolver, images);
+                            PrefabUsages.index(root, normalize(file), entities, loader, prefabs);
                         } catch (IOException | IllegalArgumentException e) {
                             unreadable.add(normalize(file));
                         }
@@ -139,13 +156,13 @@ final class SpriteUsages implements AutoCloseable {
             unreadable.add(root);
         }
         images.values().forEach(uses -> uses.sort(Comparator.comparing(Use::scene)));
-        return new Index(images, List.copyOf(unreadable));
+        prefabs.values().forEach(uses -> uses.sort(Comparator.comparing(Use::scene)));
+        return new Index(images, prefabs, List.copyOf(unreadable));
     }
 
-    private static void indexScene(Path scene, Assets resolver, Map<Path, List<Use>> images) throws IOException {
-        var saved = SceneFile.read(scene);
+    private static void indexImages(Path scene, List<Map<String, Object>> entities, Assets resolver, Map<Path, List<Use>> images) {
         var ids = new HashSet<String>();
-        for (var entity : Json.objects(saved, "entities")) {
+        for (var entity : entities) {
             String id = Json.string(entity, "id", "");
             // The scene loader assigns a fresh ID to duplicates and missing IDs.
             Use use = new Use(scene, ids.add(id) ? id : "", Json.string(entity, "name", "Entity"));

@@ -137,6 +137,16 @@
         <resources>
             <resource>
                 <directory>src/main/resources</directory>
+                <excludes>
+                    <exclude>ryu3d-version.properties</exclude>
+                </excludes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>ryu3d-version.properties</include>
+                </includes>
             </resource>
             <!-- The engine's UI faces, from the shared assets/Fonts, go into the jar as fonts/, so a game using the
                  engine from anywhere draws in them (BitmapFont.FONT_RESOURCES). -->

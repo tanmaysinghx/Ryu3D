@@ -37,10 +37,10 @@ class SpriteUsagesTest {
                 Map.of("id", "4", "name", "Tile", "components", List.of(
                         Map.of("type", Sprite2D.class.getName(), "fields", Map.of("image", " other/player.png ")))))));
         Path broken = Files.writeString(root.resolve("Broken.scene"), "[");
-        var index = SpriteUsages.scan(root, new Assets(List.of(root), () -> false));
-        assertEquals(List.of(new SpriteUsages.Use(first, "1", "Hero"), new SpriteUsages.Use(first, "2", "Hero")),
+        var index = AssetUsages.scan(root, new Assets(List.of(root), () -> false), getClass().getClassLoader());
+        assertEquals(List.of(new AssetUsages.Use(first, "1", "Hero"), new AssetUsages.Use(first, "2", "Hero")),
                 index.images().get(moved));
-        assertEquals(List.of(new SpriteUsages.Use(second, "4", "Tile")), index.images().get(other));
+        assertEquals(List.of(new AssetUsages.Use(second, "4", "Tile")), index.images().get(other));
         assertEquals(List.of(broken), index.unreadable());
         assertFalse(Files.exists(other.resolveSibling("player.png.nulzs-asset")));
     }

@@ -1,7 +1,10 @@
 package org.zeronura.nulzs.project;
 
+import org.zeronura.nulzs.core.AppUpdater;
 import org.zeronura.nulzs.core.Engine;
+import org.zeronura.nulzs.core.EngineVersion;
 import org.zeronura.nulzs.core.Branding;
+import org.zeronura.nulzs.core.UpdateChecker;
 import org.zeronura.nulzs.render.Texture;
 import org.zeronura.nulzs.core.EngineConfig;
 import org.zeronura.nulzs.core.Game;
@@ -58,6 +61,11 @@ public final class ProjectHub implements Game {
         private Color statusColor = ERROR;
         private float scroll;
         private Texture dragon;
+        private final AppUpdater updater = new AppUpdater();
+        private volatile UpdateChecker.ReleaseInfo availableUpdate;
+        private volatile boolean updateModalOpen;
+        private volatile boolean quitRequested;
+        private float notesScroll;
 
         @Override
         protected void onStart() {
@@ -65,6 +73,14 @@ public final class ProjectHub implements Game {
             dragon = Branding.loadMark();
             status = initialMessage;
             refresh();
+            if (UpdateChecker.isAutoCheckEnabled()) {
+                UpdateChecker.checkAsync(false, result -> {
+                    if (result.updateAvailable() != null) {
+                        availableUpdate = result.updateAvailable();
+                        updateModalOpen = true;
+                    }
+                });
+            }
         }
 
         @Override
@@ -79,8 +95,17 @@ public final class ProjectHub implements Game {
 
         @Override
         protected void onUpdate(float dt) {
-            if (input().isKeyPressed(Key.ESCAPE) && !engine().gui().hasKeyboardFocus()) {
+            if (quitRequested) {
+                quitRequested = false;
                 engine().quit();
+                return;
+            }
+            if (input().isKeyPressed(Key.ESCAPE) && !engine().gui().hasKeyboardFocus()) {
+                if (updateModalOpen && !updater.busy()) {
+                    updateModalOpen = false;
+                } else if (!updateModalOpen) {
+                    engine().quit();
+                }
             }
         }
 
@@ -95,7 +120,14 @@ public final class ProjectHub implements Game {
                 titleX += 112f;
             }
             gui.text("Ryu3D", titleX, margin + 4f, 6f, Color.WHITE);
-            gui.text("Project Hub", titleX, margin + gui.textHeight(6f) + 16f, 3f, ACCENT);
+            gui.text("Project Hub  ·  v" + EngineVersion.current(), titleX, margin + gui.textHeight(6f) + 16f, 3f, ACCENT);
+            UpdateChecker.ReleaseInfo pendingUpdate = availableUpdate;
+            if (pendingUpdate != null) {
+                Rect updateBtn = new Rect(width - margin - 260f, margin + 12f, 260f, 56f);
+                if (gui.button("hub-update", "Update " + pendingUpdate.tag(), updateBtn)) {
+                    updateModalOpen = true;
+                }
+            }
 
             float top = margin + 170f;
             float listWidth = width * 0.58f - margin;
@@ -112,6 +144,109 @@ public final class ProjectHub implements Game {
             Rect helpPanel = new Rect(sideX, top + 372f, sideWidth, height - top - 372f - margin);
             gui.panel(helpPanel, PANEL);
             drawHelp(gui, helpPanel);
+
+            if (updateModalOpen && pendingUpdate != null) {
+                drawUpdateModal(gui, pendingUpdate, width, height);
+            }
+        }
+
+        private void drawUpdateModal(Gui gui, UpdateChecker.ReleaseInfo release, float width, float height) {
+            gui.rect(new Rect(0f, 0f, width, height), new Color(0f, 0f, 0f, 0.58f));
+            float mw = Math.min(920f, width - 80f);
+            float mh = Math.min(700f, height - 80f);
+            Rect box = new Rect((width - mw) * 0.5f, (height - mh) * 0.5f, mw, mh);
+            gui.panel(box, PANEL);
+            gui.roundedOutline(box, 12f, 2f, ACCENT.withAlpha(0.6f));
+            float pad = 28f;
+            gui.text("Software Update  —  Ryu3D " + release.tag(), box.x() + pad, box.y() + pad, 3.6f, Color.WHITE);
+            gui.text("Current: v" + EngineVersion.current() + "   ->   New: " + release.tag(),
+                    box.x() + pad, box.y() + pad + 54f, 2.2f, ACCENT);
+
+            float footerReserve = updater.busy() || updater.state() == AppUpdater.State.FAILED ? 160f : 92f;
+            Rect notesBox = new Rect(box.x() + pad, box.y() + pad + 98f, box.width() - 2f * pad,
+                    Math.max(160f, box.height() - 2f * pad - 98f - footerReserve));
+            gui.rounded(notesBox, 8f, Color.rgb(0x191D23));
+            gui.roundedOutline(notesBox, 8f, 1f, BORDER);
+
+            String rawNotes = (release.notes() == null || release.notes().isBlank())
+                    ? "No release notes provided." : release.notes();
+            java.util.List<String> wrapped = new java.util.ArrayList<>();
+            float textMaxW = notesBox.width() - 48f;
+            for (String raw : rawNotes.split("\n")) {
+                String line = raw.trim();
+                if (line.isEmpty()) {
+                    wrapped.add("");
+                    continue;
+                }
+                StringBuilder cur = new StringBuilder();
+                for (String word : line.split(" ")) {
+                    String tried = cur.isEmpty() ? word : cur + " " + word;
+                    if (!cur.isEmpty() && gui.textWidth(tried, 2.1f) > textMaxW) {
+                        wrapped.add(cur.toString());
+                        cur.setLength(0);
+                        cur.append(word);
+                    } else {
+                        cur.setLength(0);
+                        cur.append(tried);
+                    }
+                }
+                if (!cur.isEmpty()) wrapped.add(cur.toString());
+            }
+            float lineH = 32f;
+            int visibleLines = Math.max(1, (int) ((notesBox.height() - 24f) / lineH));
+            if (gui.hovered(notesBox)) {
+                notesScroll -= input().scroll() * 2f;
+            }
+            notesScroll = Math.max(0f, Math.min(Math.max(0, wrapped.size() - visibleLines), notesScroll));
+            int first = (int) notesScroll;
+            for (int i = first; i < Math.min(wrapped.size(), first + visibleLines); i++) {
+                String line = wrapped.get(i);
+                boolean heading = line.startsWith("#");
+                String shown = heading ? line.replaceFirst("^#+\\s*", "") : line;
+                gui.text(shown, notesBox.x() + 18f, notesBox.y() + 14f + (i - first) * lineH,
+                        heading ? 2.4f : 2.1f, heading ? Color.WHITE : gui.style().mutedText);
+            }
+
+            if (updater.busy() || updater.state() == AppUpdater.State.FAILED) {
+                float barY = notesBox.y() + notesBox.height() + 20f;
+                String msg = updater.state() == AppUpdater.State.FAILED
+                        ? "Update failed: " + updater.errorMessage() : updater.statusText();
+                gui.text(fit(gui, msg, box.width() - 2f * pad - 240f, 2.1f),
+                        box.x() + pad, barY, 2.1f, updater.state() == AppUpdater.State.FAILED ? ERROR : Color.WHITE);
+                if (updater.state() == AppUpdater.State.DOWNLOADING && updater.totalBytes() > 0) {
+                    int pct = Math.round(updater.progress() * 100f);
+                    String sz = AppUpdater.formatBytes(updater.downloadedBytes()) + " / "
+                            + AppUpdater.formatBytes(updater.totalBytes()) + " (" + pct + "%)";
+                    gui.text(sz, box.x() + box.width() - pad - gui.textWidth(sz, 2.1f), barY, 2.1f, ACCENT);
+                }
+                Rect bar = new Rect(box.x() + pad, barY + 38f, box.width() - 2f * pad, 16f);
+                gui.rounded(bar, 8f, Color.rgb(0x191D23));
+                if (updater.progress() > 0f) {
+                    gui.rounded(new Rect(bar.x(), bar.y(), bar.width() * updater.progress(), bar.height()), 8f, ACCENT);
+                }
+            }
+
+            float btnY = box.y() + box.height() - pad - 56f;
+            if (updater.busy()) {
+                if (gui.button("hub-update-cancel", "Cancel", new Rect(box.x() + box.width() - pad - 180f, btnY, 180f, 56f))) {
+                    updater.cancel();
+                }
+            } else {
+                if (gui.button("hub-update-now", "Update & Restart",
+                        new Rect(box.x() + box.width() - pad - 250f, btnY, 250f, 56f))) {
+                    updater.start(release, List.of("hub"), () -> quitRequested = true);
+                }
+                if (gui.button("hub-update-later", "Later",
+                        new Rect(box.x() + box.width() - pad - 450f, btnY, 180f, 56f))) {
+                    updateModalOpen = false;
+                }
+                if (gui.button("hub-update-skip", "Skip Version",
+                        new Rect(box.x() + pad, btnY, 210f, 56f))) {
+                    UpdateChecker.skipVersion(release.version());
+                    availableUpdate = null;
+                    updateModalOpen = false;
+                }
+            }
         }
 
         private void drawProjectList(Gui gui, Rect panel) {

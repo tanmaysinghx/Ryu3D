@@ -152,6 +152,7 @@ public final class SceneFile {
         List<Component> components = new ArrayList<>();
         for (Map<String, Object> saved : entities) {
             Entity entity = new Entity(Json.string(saved, "name", "Entity"));
+            entity.prefab = PrefabLinks.read(saved);
             entity.setActive(Json.bool(saved, "active", true));
             for (Object tag : list(saved.get("tags"))) {
                 entity.tag(String.valueOf(tag));
@@ -271,15 +272,22 @@ public final class SceneFile {
     public static List<Object> serializeEntities(List<Entity> tops, Map<Entity, String> ids) {
         List<Object> out = new ArrayList<>();
         for (Entity top : tops) {
-            serialize(top, e -> idOf(e, ids), out);
+            serialize(top, e -> idOf(e, ids), out, true);
         }
         return out;
     }
 
     static void serialize(Entity entity, Function<Entity, String> idFor, List<Object> out) {
-        if (entity.isDestroyed()) {
-            return;
-        }
+        serialize(entity, idFor, out, false);
+    }
+
+    private static void serialize(Entity entity, Function<Entity, String> idFor, List<Object> out, boolean links) {
+        if (entity.isDestroyed()) return;
+        out.add(serializeMember(entity, idFor, links));
+        for (Entity child : entity.children()) serialize(child, idFor, out, links);
+    }
+
+    public static Map<String, Object> serializeMember(Entity entity, Function<Entity, String> idFor, boolean links) {
         Map<String, Object> json = new LinkedHashMap<>();
         json.put("id", idFor.apply(entity));
         json.put("name", entity.name());
@@ -311,10 +319,8 @@ public final class SceneFile {
             components.add(saved);
         }
         json.put("components", components);
-        out.add(json);
-        for (Entity child : entity.children()) {
-            serialize(child, idFor, out);
-        }
+        if (links && entity.prefab != null) json.put("prefab", entity.prefab.json());
+        return json;
     }
 
     private static String idOf(Entity entity, Map<Entity, String> ids) {

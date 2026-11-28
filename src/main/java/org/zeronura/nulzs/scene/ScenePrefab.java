@@ -20,6 +20,11 @@ public final class ScenePrefab {
 
     /** Writes a new prefab, including only references inside the supplied tree. */
     public static void save(Path file, Entity root, Map<Entity, String> treeIds) throws IOException {
+        save(file, root, treeIds, null, null);
+    }
+
+    public static void save(Path file, Entity root, Map<Entity, String> treeIds, String sourceAsset,
+                            ClassLoader loader) throws IOException {
         List<Object> entities = new ArrayList<>();
         SceneFile.serialize(root, treeIds::get, entities);
         Path folder = file.toAbsolutePath().getParent();
@@ -31,10 +36,38 @@ public final class ScenePrefab {
         } finally {
             Files.deleteIfExists(temp);
         }
+        if (sourceAsset != null) {
+            Map<String, Entity> members = new HashMap<>();
+            treeIds.forEach((entity, id) -> members.put(id, entity));
+            bind(sourceAsset, Json.objects(Map.of("entities", entities), "entities"), members, loader);
+        }
     }
 
     /** Builds the tree detached so the editor can position it before components enter the scene. */
     public static Entity load(Path file, ClassLoader loader) throws IOException {
+        return load(file, loader, null);
+    }
+
+    public static Entity load(Path file, ClassLoader loader, String sourceAsset) throws IOException {
+        var entries = Json.objects(read(file), "entities");
+        List<String> problems = new ArrayList<>();
+        Map<String, Entity> members = new HashMap<>();
+        var roots = SceneFile.buildEntities(entries, loader, members, new HashMap<>(), false, problems);
+        if (!problems.isEmpty()) throw new IOException(problems.getFirst());
+        if (sourceAsset != null) {
+            bind(sourceAsset, entries, members, loader);
+        }
+        return roots.getFirst();
+    }
+
+    private static void bind(String asset, List<Map<String, Object>> entries, Map<String, Entity> members, ClassLoader loader) {
+        for (var entry : entries) {
+            var link = PrefabLinks.link(asset, entry, loader);
+            members.get(link.node()).prefab = link;
+        }
+    }
+
+    static Map<String, Object> read(Path file) throws IOException {
         var json = SceneFile.read(file);
         if (!FORMAT.equals(json.get("format"))) throw new IOException("Unrecognized prefab format");
         var entries = Json.objects(json, "entities");
@@ -49,9 +82,6 @@ public final class ScenePrefab {
                 throw new IOException("Missing or duplicate prefab entity ID");
             }
         }
-        List<String> problems = new ArrayList<>();
-        var roots = SceneFile.buildEntities(entries, loader, new HashMap<>(), new HashMap<>(), false, problems);
-        if (!problems.isEmpty()) throw new IOException(problems.getFirst());
-        return roots.getFirst();
+        return json;
     }
 }

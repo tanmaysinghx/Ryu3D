@@ -47,7 +47,12 @@ public class FileScene extends Scene {
             throw new UncheckedIOException("Could not read the scene " + file, e);
         }
         ClassLoader loader = Thread.currentThread().getContextClassLoader();
-        loaded = SceneFile.instantiate(json, this, loader != null ? loader : FileScene.class.getClassLoader());
+        if (loader == null) loader = FileScene.class.getClassLoader();
+        if (!assets().roots().isEmpty()) {
+            var refreshed = PrefabLinks.refresh(json, assets().roots().getFirst(), loader, null);
+            refreshed.problems().forEach(message -> System.err.println("[FileScene] " + path + ": " + message));
+        }
+        loaded = SceneFile.instantiate(json, this, loader);
         for (String problem : loaded.problems()) {
             System.err.println("[FileScene] " + path + ": " + problem);
         }

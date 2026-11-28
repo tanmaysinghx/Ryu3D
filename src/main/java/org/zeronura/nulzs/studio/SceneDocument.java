@@ -8,6 +8,7 @@ import org.zeronura.nulzs.data.Json;
 import org.zeronura.nulzs.graphics2d.Sprite2D;
 import org.zeronura.nulzs.scene.Component;
 import org.zeronura.nulzs.scene.Entity;
+import org.zeronura.nulzs.scene.PrefabLinks;
 import org.zeronura.nulzs.scene.SavesOwnFiles;
 import org.zeronura.nulzs.scene.Scene;
 import org.zeronura.nulzs.scene.SceneFile;
@@ -68,9 +69,52 @@ final class SceneDocument {
         this.engine = engine;
         this.catalog = catalog;
         this.file = file;
-        build(json);
+        buildWithPrefabUpdates(json);
         current = snapshot();
         saved = file == null ? null : current;
+    }
+
+    private Path assetRoot() {
+        return engine.assets().roots().getFirst().toAbsolutePath().normalize();
+    }
+
+    private String prefabPath(Path file) throws IOException {
+        Path path = file.toAbsolutePath().normalize();
+        if (!path.startsWith(assetRoot())) throw new IOException("Choose a prefab inside the project assets folder");
+        return assetRoot().relativize(path).toString().replace('\\', '/');
+    }
+
+    private void buildWithPrefabUpdates(Map<String, Object> json) {
+        var updates = PrefabLinks.refresh(json, assetRoot(), catalog.loader(), null);
+        build(json);
+        if (!updates.problems().isEmpty()) {
+            problems = new ArrayList<>(problems);
+            problems.addAll(updates.problems());
+        }
+    }
+
+    List<PrefabLinks.PropertyOverride> prefabOverrides(Entity member) {
+        return PrefabLinks.overrides(SceneFile.serializeMember(member, this::idOf, true), catalog.loader());
+    }
+
+    List<String> applyPrefabOverrides(Entity member) throws IOException {
+        settle();
+        var entry = SceneFile.serializeMember(member, this::idOf, true);
+        PrefabLinks.apply(entry, assetRoot(), catalog.loader());
+        return refreshPrefabs(null);
+    }
+
+    List<String> refreshPrefabs(Entity revert) {
+        settle();
+        var json = toJson();
+        String id = revert == null ? null : idOf(revert);
+        var updates = PrefabLinks.refresh(json, assetRoot(), catalog.loader(), id);
+        if (updates.changed()) {
+            build(json);
+            changed();
+            settle();
+        }
+        return updates.problems();
     }
 
     // --- Building -----------------------------------------------------------------------------------------------
@@ -170,7 +214,8 @@ final class SceneDocument {
         }
         redo.push(current);
         current = undo.pop();
-        build(Json.parseObject(current));
+        buildWithPrefabUpdates(Json.parseObject(current));
+        current = snapshot();
     }
 
     void redo() {
@@ -180,7 +225,8 @@ final class SceneDocument {
         }
         undo.push(current);
         current = redo.pop();
-        build(Json.parseObject(current));
+        buildWithPrefabUpdates(Json.parseObject(current));
+        current = snapshot();
     }
 
     /** The scene as last recorded, for putting it back after playing. */
@@ -431,14 +477,16 @@ final class SceneDocument {
         saveOwnFiles(tree);
         var previous = stabilizeSpriteTextures(tree);
         try {
-            ScenePrefab.save(file, root, treeIds);
-        } finally {
+            ScenePrefab.save(file, root, treeIds, prefabPath(file), catalog.loader());
+            changed();
+        } catch (IOException | RuntimeException e) {
             previous.forEach((sprite, image) -> sprite.image = image);
+            throw e;
         }
     }
 
     void placePrefab(Path file, Vector3f at) throws IOException {
-        Entity root = ScenePrefab.load(file, catalog.loader());
+        Entity root = ScenePrefab.load(file, catalog.loader(), prefabPath(file));
         root.setName(uniqueName(root.name(), null));
         root.transform().position.set(at);
         settle();

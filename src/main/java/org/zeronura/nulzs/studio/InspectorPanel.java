@@ -14,6 +14,7 @@ import org.zeronura.nulzs.scene.ComponentFields;
 import org.zeronura.nulzs.scene.ComponentFields.Property;
 import org.zeronura.nulzs.scene.Entity;
 import org.zeronura.nulzs.scene.MissingComponent;
+import org.zeronura.nulzs.scene.PrefabLinks;
 import org.zeronura.nulzs.scene.Range;
 import org.zeronura.nulzs.scene.Signal;
 import org.zeronura.nulzs.ui.Rect;
@@ -44,6 +45,9 @@ final class InspectorPanel {
     private final StudioScene studio;
     private final Map<Entity, float[]> eulers = new WeakHashMap<>();
     private final Set<String> folded = new HashSet<>();
+    private Entity overrideMember;
+    private int overrideRevision;
+    private List<PrefabLinks.PropertyOverride> overrides = List.of();
     private float contentHeight;
     private float y;
     private float left;
@@ -130,6 +134,7 @@ final class InspectorPanel {
         ui.text("id " + key, left, y, Theme.SMALL_SCALE, Theme.TEXT_DISABLED);
         y += 20f;
 
+        if (entity.prefabLink() != null && prefab(ui, doc, entity)) return;
         transform(ui, doc, entity, key);
 
         List<Component> components = List.copyOf(entity.components());
@@ -143,6 +148,49 @@ final class InspectorPanel {
         }
         ScriptDrop.accept(ui, studio, entity, new Rect(left, y - 6f, width, 40f));
         y += 40f;
+    }
+
+    private boolean prefab(Ui ui, SceneDocument doc, Entity member) {
+        if (!section(ui, "prefabInstance", "Prefab Instance", AssetKind.PREFAB.icon(), null, null, null)) return false;
+        String source = member.prefabLink().asset();
+        Rect sourceRow = new Rect(left, y, width, Theme.ROW);
+        ui.textIn(ui.fit(source, width - 4f, Theme.SMALL_SCALE), sourceRow, left + 2f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+        ui.tooltip("prefabSource", sourceRow, source);
+        y += Theme.ROW;
+        if (overrideMember != member || overrideRevision != doc.revision) {
+            overrides = doc.prefabOverrides(member);
+            overrideMember = member;
+            overrideRevision = doc.revision;
+        }
+        if (overrides.isEmpty()) {
+            ui.text("No property overrides", left + 2f, y, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+            y += Theme.ROW;
+            return false;
+        }
+        for (var change : overrides) {
+            Rect row = new Rect(left, y, width, Theme.ROW);
+            if (visible(y, row.height())) {
+                float labelWidth = width * 0.54f;
+                String values = change.inherited() + " to " + change.local();
+                ui.textIn(ui.fit(change.label(), labelWidth - 8f, Theme.SMALL_SCALE), row, left + 4f,
+                        Theme.SMALL_SCALE, Theme.TEXT);
+                ui.textIn(ui.fit(values, width - labelWidth, Theme.SMALL_SCALE), row, left + labelWidth,
+                        Theme.SMALL_SCALE, Theme.ACCENT);
+                ui.tooltip("prefabOverride:" + change.label(), row, change.label() + "   " + values);
+            }
+            y += row.height();
+        }
+        if (!studio.playing()) {
+            float half = (width - 4f) * 0.5f;
+            boolean apply = ui.button("applyPrefab", "Apply to Prefab", new Rect(left, y, half, Theme.FIELD_HEIGHT));
+            boolean revert = ui.button("revertPrefab", "Revert", new Rect(left + half + 4f, y, half, Theme.FIELD_HEIGHT));
+            y += Theme.ROW + 4f;
+            if (apply || revert) {
+                studio.updatePrefabMember(member, apply);
+                return true;
+            }
+        }
+        return false;
     }
 
     // --- An object or a tree on a map -----------------------------------------------------------------------------
@@ -1267,6 +1315,7 @@ final class InspectorPanel {
                     studio.dropAsset(file, studio.viewport.spawnPoint(), null);
                 }
                 y += 36f;
+                if (kind == AssetKind.PREFAB) assetUsages(ui, file.toAbsolutePath().normalize(), kind);
             }
             case IMAGE -> {
                 String path = studio.assetPath(file);
@@ -1283,7 +1332,7 @@ final class InspectorPanel {
                         }
                     });
                     y += Theme.ROW + 4f;
-                    spriteUsages(ui, file.toAbsolutePath().normalize());
+                    assetUsages(ui, file.toAbsolutePath().normalize(), kind);
                 }
                 Texture preview = studio.assets.preview(file, pixelArt);
                 if (preview != null) {
@@ -1334,9 +1383,9 @@ final class InspectorPanel {
         }
     }
 
-    private void spriteUsages(Ui ui, Path image) {
-        if (!section(ui, "spriteUsages", "Used By", Icon.LINK, null, null, null)) return;
-        var results = studio.spriteUsages.find(studio.assetsRoot(), studio.engine().assets(), image, studio.doc());
+    private void assetUsages(Ui ui, Path asset, AssetKind kind) {
+        if (!section(ui, "assetUsages:" + kind, "Used By", Icon.LINK, null, null, null)) return;
+        var results = studio.assetUsages.find(studio.assetsRoot(), studio.engine().assets(), asset, kind, studio.doc(), studio.catalog.loader());
         Path previous = null;
         boolean first = true;
         int rowIndex = 0;
@@ -1358,19 +1407,25 @@ final class InspectorPanel {
             Rect row = new Rect(left, y, width, Theme.ROW);
             if (visible(y, row.height())) {
                 if (ui.hover(row)) ui.gui.rounded(row, Theme.RADIUS, Theme.HOVER);
-                Icon.SPRITE.drawInRow(ui, left + 14f, row, Theme.SMALL_ICON_SIZE, Theme.MENU_ICON);
-                ui.textIn(ui.fit(use.name(), width - 62f), row, left + 36f, Theme.TEXT);
+                Icon icon = kind == AssetKind.PREFAB ? kind.icon() : Icon.SPRITE;
+                icon.drawInRow(ui, left + 14f, row, Theme.SMALL_ICON_SIZE, Theme.MENU_ICON);
+                String badge = use.overrides() == 0 ? "" : use.overrides() + (use.overrides() == 1 ? " override" : " overrides");
+                float badgeWidth = badge.isEmpty() ? 0f : ui.width(badge, Theme.SMALL_SCALE) + 8f;
+                ui.textIn(ui.fit(use.name(), width - 62f - badgeWidth), row, left + 36f, Theme.TEXT);
+                if (!badge.isEmpty()) {
+                    ui.textIn(badge, row, left + width - 20f - badgeWidth, Theme.SMALL_SCALE, Theme.ACCENT);
+                }
                 Icon.CHEVRON_RIGHT.drawInRow(ui, left + width - 18f, row, Theme.SMALL_ICON_SIZE, Theme.TEXT_MUTED);
-                String key = "spriteUse:" + use.scene() + ":" + use.id() + ":" + rowIndex;
-                ui.tooltip(key, row, "Select " + use.name() + " in the scene");
-                if (ui.clicked(key, row)) studio.revealSpriteUsage(use, image);
+                String key = "assetUse:" + asset + ":" + use.scene() + ":" + use.id() + ":" + rowIndex;
+                ui.tooltip(key, row, "Select " + use.name() + (use.detached() ? " (detached prefab member)" : " in the scene"));
+                if (ui.clicked(key, row)) studio.revealAssetUsage(use, asset, kind);
             }
             rowIndex++;
             y += row.height();
         }
         if (results.searching() || (results.uses().isEmpty() && results.unreadable().isEmpty())) {
-            ui.text(results.searching() ? "Searching scenes..." : "No sprites use this image.",
-                    left + 4f, y, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+            String empty = kind == AssetKind.PREFAB ? "No linked instances." : "No sprites use this image.";
+            ui.text(results.searching() ? "Searching scenes..." : empty, left + 4f, y, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
             y += 22f;
         }
         if (!results.unreadable().isEmpty()) {

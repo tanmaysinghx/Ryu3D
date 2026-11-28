@@ -460,7 +460,10 @@ final class AssetBrowser {
         items.add(new Menu.Command(Icon.SCRIPT, "New Script...", () -> studio.newScriptDialog("NewScript", null)));
         items.add(new Menu.Command(Icon.SCENE, "New Scene...", () -> studio.newSceneDialog(folder)));
         items.add(Menu.SEPARATOR);
-        items.add(new Menu.Command(Icon.REFRESH, "Refresh", this::refresh));
+        items.add(new Menu.Command(Icon.REFRESH, "Refresh", () -> {
+            refresh();
+            studio.refreshLinkedPrefabs();
+        }));
         items.add(new Menu.Command(Icon.FOLDER_OPEN, "Show Folder in File Manager", () -> studio.revealInFileManager(folder)));
         return items;
     }

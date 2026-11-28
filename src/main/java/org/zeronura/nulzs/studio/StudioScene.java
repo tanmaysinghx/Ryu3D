@@ -3,8 +3,11 @@ package org.zeronura.nulzs.studio;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.zeronura.nulzs.Window;
+import org.zeronura.nulzs.core.AppUpdater;
 import org.zeronura.nulzs.core.Engine;
+import org.zeronura.nulzs.core.EngineVersion;
 import org.zeronura.nulzs.core.Branding;
+import org.zeronura.nulzs.core.UpdateChecker;
 import org.zeronura.nulzs.render.Texture;
 import org.zeronura.nulzs.data.Json;
 import org.zeronura.nulzs.graphics2d.CameraView2D;
@@ -82,7 +85,7 @@ final class StudioScene extends Scene {
     ViewportPanel viewport;
     HierarchyPanel hierarchy;
     InspectorPanel inspector;
-    final SpriteUsages spriteUsages = new SpriteUsages();
+    final AssetUsages assetUsages = new AssetUsages();
     AssetBrowser assets;
     CodeEditor codeEditor;
     ConnectionsPanel connections;
@@ -128,6 +131,8 @@ final class StudioScene extends Scene {
     private float fixedAccumulator;
 
     private final java.util.ArrayDeque<Dialog> dialogs = new java.util.ArrayDeque<>();
+    private final AppUpdater updater = new AppUpdater();
+    private UpdateChecker.ReleaseInfo availableUpdate;
     private String status;
     private boolean statusError;
     private double statusTime;
@@ -351,6 +356,16 @@ final class StudioScene extends Scene {
         prefs.lastProject = project.name();
         prefs.save();
         openStartingScene();
+        if (UpdateChecker.isAutoCheckEnabled()) {
+            UpdateChecker.checkAsync(false, result -> mainThread.add(() -> {
+                if (result.updateAvailable() != null) {
+                    availableUpdate = result.updateAvailable();
+                    if (dialogs.isEmpty()) {
+                        showUpdateDialog(availableUpdate);
+                    }
+                }
+            }));
+        }
     }
 
     private void openStartingScene() {
@@ -374,7 +389,7 @@ final class StudioScene extends Scene {
 
     @Override
     protected void onExit() {
-        spriteUsages.close();
+        assetUsages.close();
         ui.icons.delete();
         if (brandBadge != null) brandBadge.delete();
         stopPlaying();
@@ -1151,6 +1166,19 @@ final class StudioScene extends Scene {
         ui.fill(statusBar, playing ? Theme.PLAYING_TINT : Theme.MENU_BAR);
         ui.hline(0f, statusBar.y(), statusBar.width(), Theme.BORDER);
         float end = statusBar.width() - 4f;
+        if (availableUpdate != null) {
+            String updateLabel = "Update " + availableUpdate.tag();
+            float uw = ui.width(updateLabel, Theme.SMALL_SCALE) + Theme.SMALL_ICON_SIZE + 20f;
+            Rect ur = new Rect(end - uw, statusBar.y() + 2f, uw, statusBar.height() - 4f);
+            ui.gui.rounded(ur, 3f, ui.hover(ur) ? Theme.ACCENT.lerp(Color.WHITE, 0.12f) : Theme.CONTROL_ACTIVE);
+            Icon.UP.drawInRow(ui, ur.x() + 6f, ur, Theme.SMALL_ICON_SIZE, Theme.ACCENT);
+            ui.textIn(updateLabel, ur, ur.x() + 10f + Theme.SMALL_ICON_SIZE, Theme.SMALL_SCALE, Theme.TEXT_BRIGHT);
+            ui.tooltip("statusUpdate", ur, "Ryu3D " + availableUpdate.tag() + " is available — click to view release notes and update");
+            if (ui.clicked("statusUpdate", ur)) {
+                showUpdateDialog(availableUpdate);
+            }
+            end = ur.x() - 4f;
+        }
         String fps = performance.rateLabel();
         end = statusAction("statusFrames", Icon.PERFORMANCE, fps, end, Theme.MENU_ICON, Tray.PERFORMANCE);
         int errors = console.errors();
@@ -1344,6 +1372,7 @@ final class StudioScene extends Scene {
                 new Menu.Command(Icon.SCRIPT, "Writing Scripts", this::showScriptingHelp),
                 new Menu.Command(Icon.TEXT, "Engine README", () -> openCode(engineRoot.resolve("README.md"), 1)),
                 Menu.SEPARATOR,
+                new Menu.Command(Icon.REFRESH, "Check for Updates...", this::checkForUpdatesNow),
                 new Menu.Command(Icon.INFO, "About Ryu3D", this::showAbout));
         topMenus = List.of(
                 new TopMenu("File", Icon.FILE, fileMenu),
@@ -2365,6 +2394,27 @@ final class StudioScene extends Scene {
                 });
     }
 
+    void refreshLinkedPrefabs() {
+        if (doc == null || playing) return;
+        for (String message : doc.refreshPrefabs(null)) status(message, true);
+    }
+
+    void updatePrefabMember(Entity member, boolean apply) {
+        if (playing || member.prefabLink() == null) return;
+        try {
+            if (apply) assetUsages.invalidate();
+            var issues = apply ? doc.applyPrefabOverrides(member) : doc.refreshPrefabs(member);
+            if (!issues.isEmpty()) {
+                for (String issue : issues) status(issue, true);
+                return;
+            }
+            selectionChanged();
+            status((apply ? "Applied overrides to " : "Restored defaults from ") + member.prefabLink().asset(), false);
+        } catch (IOException | RuntimeException e) {
+            status("Could not update prefab: " + e.getMessage(), true);
+        }
+    }
+
     private void savePrefabDialog() {
         Entity root = doc.primary();
         if (root == null) return;
@@ -2548,17 +2598,20 @@ final class StudioScene extends Scene {
 
     // --- Scenes -------------------------------------------------------------------------------------------------
 
-    void revealSpriteUsage(SpriteUsages.Use use, Path image) {
+    void revealAssetUsage(AssetUsages.Use use, Path asset, AssetKind kind) {
+        java.util.function.Predicate<Entity> matches = kind == AssetKind.PREFAB
+                ? e -> PrefabUsages.matches(e, assetsRoot(), asset) && e.prefabLink().root() != use.detached()
+                : e -> AssetUsages.usesImage(e, asset, engine().assets());
         Runnable select = () -> {
             Entity entity = doc.byId.get(use.id());
             if (use.id().isEmpty()) {
                 // Older hand-authored scenes can omit IDs. Select only an unambiguous match.
-                var matches = doc.scene.entities().stream().filter(e -> e.name().equals(use.name())
-                        && SpriteUsages.usesImage(e, image, engine().assets())).limit(2).toList();
-                entity = matches.size() == 1 ? matches.getFirst() : null;
+                var candidates = doc.scene.entities().stream().filter(e -> e.name().equals(use.name())
+                        && matches.test(e)).limit(2).toList();
+                entity = candidates.size() == 1 ? candidates.getFirst() : null;
             }
-            if (!SpriteUsages.usesImage(entity, image, engine().assets())) {
-                status("Could not identify this sprite. Refresh the Project panel to update usages.", true);
+            if (!matches.test(entity)) {
+                status("Could not identify this entity. Refresh the Project panel to update usages.", true);
                 return;
             }
             doc.select(entity);
@@ -2566,7 +2619,7 @@ final class StudioScene extends Scene {
             centerTab = SCENE_TAB;
             setFocus(Focus.HIERARCHY);
         };
-        if (java.util.Objects.equals(use.scene(), SpriteUsages.normalize(doc.file))) {
+        if (java.util.Objects.equals(use.scene(), AssetUsages.normalize(doc.file))) {
             select.run();
         } else {
             openScene(use.scene(), select);
@@ -3763,6 +3816,7 @@ final class StudioScene extends Scene {
                 "# Ryu3D",
                 "A Java engine for 2D and 3D games, with its own editor.",
                 "",
+                "Version\t" + EngineVersion.current(),
                 "Project\t" + project.name(),
                 "Folder\t" + displayPath(project.directory()),
                 "Scripts\t" + displayPath(scriptsRoot()),
@@ -3771,5 +3825,148 @@ final class StudioScene extends Scene {
                 "",
                 "Fonts: Montserrat and Grandstander (SIL Open Font License),",
                 "DejaVu Sans Mono (Bitstream Vera license); see fonts/ in the engine's jar."), 560f));
+    }
+
+    private void checkForUpdatesNow() {
+        status("Checking GitHub for updates...", false);
+        UpdateChecker.checkAsync(true, result -> mainThread.add(() -> {
+            if (result.error() != null) {
+                status("Update check failed: " + result.error(), true);
+                dialog(Dialog.question("Update Check Failed",
+                        "Could not reach GitHub Releases:\n" + result.error(),
+                        List.of("Close"), 0, ignored -> {}));
+                return;
+            }
+            if (result.updateAvailable() != null) {
+                availableUpdate = result.updateAvailable();
+                showUpdateDialog(availableUpdate);
+            } else {
+                String latest = result.latest() == null ? EngineVersion.current() : result.latest().version();
+                status("Ryu3D is up to date (v" + EngineVersion.current() + ")", false);
+                dialog(Dialog.question("Ryu3D is Up to Date",
+                        "You are running Ryu3D v" + EngineVersion.current() + " (latest release: v" + latest + ").",
+                        List.of("OK"), 0, ignored -> {}));
+            }
+        }));
+    }
+
+    private void showUpdateDialog(UpdateChecker.ReleaseInfo release) {
+        updater.reset();
+        dialog(new Dialog("Software Update", 620f, 520f) {
+            @Override
+            void body(Ui ui, Rect content) {
+                ui.heading("Ryu3D " + release.tag() + " is available", content.x(), content.y(), Theme.TEXT_BRIGHT);
+                ui.text("Current version: v" + EngineVersion.current() + "   ->   New version: " + release.tag(),
+                        content.x(), content.y() + 26f, Theme.SMALL_SCALE, Theme.ACCENT);
+
+                float footerReserve = updater.busy() || updater.state() == AppUpdater.State.FAILED ? 102f : 44f;
+                Rect notesBox = new Rect(content.x(), content.y() + 50f, content.width(),
+                        Math.max(120f, content.height() - 50f - footerReserve));
+                ui.gui.rounded(notesBox, 5f, Theme.FIELD);
+                ui.gui.roundedOutline(notesBox, 5f, 1f, Theme.FIELD_BORDER);
+                drawReleaseNotes(ui, notesBox, release.notes());
+
+                if (updater.busy() || updater.state() == AppUpdater.State.FAILED) {
+                    float barY = notesBox.y() + notesBox.height() + 12f;
+                    String statusLine = updater.state() == AppUpdater.State.FAILED
+                            ? "Update failed: " + updater.errorMessage()
+                            : updater.statusText();
+                    Color statusColor = updater.state() == AppUpdater.State.FAILED ? Theme.ERROR : Theme.TEXT;
+                    ui.text(ui.fit(statusLine, content.width() - 120f, Theme.SMALL_SCALE),
+                            content.x(), barY, Theme.SMALL_SCALE, statusColor);
+                    if (updater.state() == AppUpdater.State.DOWNLOADING && updater.totalBytes() > 0) {
+                        int pct = Math.round(updater.progress() * 100f);
+                        String sizeText = AppUpdater.formatBytes(updater.downloadedBytes()) + " / "
+                                + AppUpdater.formatBytes(updater.totalBytes()) + " (" + pct + "%)";
+                        ui.textRight(sizeText, new Rect(content.x(), barY - 2f, content.width(), 18f),
+                                content.x() + content.width(), Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+                    }
+                    Rect bar = new Rect(content.x(), barY + 22f, content.width(), 10f);
+                    ui.gui.rounded(bar, 5f, Theme.FIELD);
+                    ui.gui.roundedOutline(bar, 5f, 1f, Theme.FIELD_BORDER);
+                    if (updater.progress() > 0f) {
+                        ui.gui.rounded(new Rect(bar.x(), bar.y(), bar.width() * updater.progress(), bar.height()),
+                                5f, Theme.ACCENT);
+                    }
+                }
+
+                if (updater.busy()) {
+                    if (buttons(ui, content, List.of("Cancel"), 0) == 0) {
+                        updater.cancel();
+                    }
+                } else if (updater.state() == AppUpdater.State.FAILED) {
+                    int pressed = buttons(ui, content, List.of("Close", "Retry"), 1);
+                    if (pressed == 0) {
+                        close();
+                    } else if (pressed == 1) {
+                        updater.start(release, List.of("editor", project.name()),
+                                () -> mainThread.add(() -> quitting = true));
+                    }
+                } else {
+                    int pressed = buttons(ui, content, List.of("Skip Version", "Later", "Update & Restart"), 2);
+                    if (pressed == 0) {
+                        UpdateChecker.skipVersion(release.version());
+                        availableUpdate = null;
+                        close();
+                    } else if (pressed == 1) {
+                        close();
+                    } else if (pressed == 2) {
+                        updater.start(release, List.of("editor", project.name()),
+                                () -> mainThread.add(() -> quitting = true));
+                    }
+                }
+            }
+
+            @Override
+            void cancel() {
+                if (updater.busy()) {
+                    updater.cancel();
+                } else {
+                    close();
+                }
+            }
+        });
+    }
+
+    private static void drawReleaseNotes(Ui ui, Rect box, String rawNotes) {
+        String text = (rawNotes == null || rawNotes.isBlank()) ? "No release notes provided." : rawNotes;
+        Rect view = new Rect(box.x() + 10f, box.y() + 8f, box.width() - 20f, box.height() - 16f);
+        List<String[]> lines = new ArrayList<>();
+        for (String raw : text.split("\n")) {
+            String trimmed = raw.trim();
+            if (trimmed.isEmpty()) {
+                lines.add(new String[]{"", ""});
+            } else if (trimmed.startsWith("#")) {
+                String heading = trimmed.replaceFirst("^#+\\s*", "");
+                for (String w : ui.wrap(heading, view.width() - 12f, Theme.TEXT_SCALE)) {
+                    lines.add(new String[]{"h", w});
+                }
+            } else if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+                String bullet = "• " + trimmed.substring(2);
+                for (String w : ui.wrap(bullet, view.width() - 16f, Theme.SMALL_SCALE)) {
+                    lines.add(new String[]{"b", w});
+                }
+            } else {
+                for (String w : ui.wrap(trimmed, view.width() - 12f, Theme.SMALL_SCALE)) {
+                    lines.add(new String[]{"p", w});
+                }
+            }
+        }
+        float lineHeight = 20f;
+        float contentHeight = lines.size() * lineHeight + 8f;
+        float scroll = ui.beginScroll("updateReleaseNotes", view, contentHeight);
+        float y = view.y() - scroll;
+        for (String[] entry : lines) {
+            if (y + lineHeight >= view.y() && y <= view.y() + view.height()) {
+                switch (entry[0]) {
+                    case "h" -> ui.text(entry[1], view.x(), y + 2f, Theme.TEXT_SCALE, Theme.TEXT_BRIGHT);
+                    case "b" -> ui.text(entry[1], view.x() + 6f, y + 3f, Theme.SMALL_SCALE, Theme.TEXT);
+                    case "p" -> ui.text(entry[1], view.x(), y + 3f, Theme.SMALL_SCALE, Theme.TEXT_MUTED);
+                    default -> { }
+                }
+            }
+            y += lineHeight;
+        }
+        ui.endScroll("updateReleaseNotes", view, contentHeight);
     }
 }

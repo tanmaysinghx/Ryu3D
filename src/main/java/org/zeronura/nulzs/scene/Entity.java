@@ -21,6 +21,12 @@ public final class Entity {
     private final long id = NEXT_ID.getAndIncrement();
     private final Transform transform = new Transform();
     private final List<Component> components = new ArrayList<>();
+    PrefabLinks.Link prefab;
+
+    public PrefabLinks.Link prefabLink() {
+        return prefab;
+    }
+
     private final List<Entity> children = new ArrayList<>();
     private final Set<String> tags = new HashSet<>();
 

@@ -5,8 +5,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.zeronura.nulzs.core.Engine;
 import org.zeronura.nulzs.core.EngineConfig;
+import org.zeronura.nulzs.data.Json;
 import org.zeronura.nulzs.scene.Component;
 import org.zeronura.nulzs.scene.Entity;
+import org.zeronura.nulzs.scene.FileScene;
+import org.zeronura.nulzs.scene.SceneHost;
 import org.zeronura.nulzs.scene.SceneFile;
 import org.zeronura.nulzs.scene.SceneSettings;
 import org.zeronura.nulzs.scene.Signal;
@@ -28,6 +31,7 @@ class ScenePrefabTest {
         public Entity external;
         public final Signal signal = new Signal();
         public int received;
+        public float speed = 2f;
         public void ping() { received++; }
     }
 
@@ -82,6 +86,166 @@ class ScenePrefabTest {
         reopened.scene.roots().forEach(ScenePrefabTest::assertLocal);
     }
 
+    @Test
+    void applyUpdatesPeersAndRuntimeWhileKeepingLocalFieldsPlacementAndWiring() throws IOException {
+        var doc = document(null);
+        var root = doc.createEntity("Player", null);
+        var child = doc.createEntity("Hand", root);
+        var script = doc.addComponent(root, new Controller());
+        script.child = child;
+        Path prefab = directory.resolve("Player.prefab");
+        doc.savePrefab(root, prefab);
+        String firstId = doc.idOf(root);
+        doc.placePrefab(prefab, new Vector3f(7, 8, 9));
+        var second = doc.primary();
+        String secondId = doc.idOf(second);
+        second.get(Controller.class).received = 17;
+        var target = doc.createEntity("Camera", null);
+        second.get(Controller.class).external = target;
+        doc.changed();
+        Path level = directory.resolve("Level.scene");
+        doc.save(level);
+        script.speed = 5f;
+        doc.changed();
+        assertEquals(1, doc.prefabOverrides(root).size());
+        doc.applyPrefabOverrides(root);
+        var updated = doc.byId.get(secondId);
+        assertEquals(5f, updated.get(Controller.class).speed);
+        assertEquals(17, updated.get(Controller.class).received);
+        assertEquals(new Vector3f(7, 8, 9), updated.transform().position);
+        assertSame(updated.children().getFirst(), updated.get(Controller.class).child);
+        assertSame(doc.scene.find("Camera"), updated.get(Controller.class).external);
+        assertTrue(doc.prefabOverrides(doc.byId.get(firstId)).isEmpty());
+        assertEquals(1, doc.prefabOverrides(updated).size());
+
+        // This scene was saved before Apply. Both loading paths must resolve the updated source.
+        var reopened = document(level);
+        assertEquals(5f, reopened.byId.get(secondId).get(Controller.class).speed);
+        assertEquals(17, reopened.byId.get(secondId).get(Controller.class).received);
+        var runtime = new FileScene("Level.scene");
+        SceneHost.attach(runtime, new Engine(EngineConfig.defaults().withAssetRoots(List.of(directory))));
+        SceneHost.start(runtime);
+        assertEquals(5f, runtime.entityById(secondId).get(Controller.class).speed);
+        assertSame(runtime.find("Camera"), runtime.entityById(secondId).get(Controller.class).external);
+        SceneHost.detach(runtime);
+
+        doc.refreshPrefabs(updated);
+        assertEquals(0, doc.byId.get(secondId).get(Controller.class).received);
+        doc.undo();
+        assertEquals(17, doc.byId.get(secondId).get(Controller.class).received);
+        assertEquals(5f, doc.byId.get(secondId).get(Controller.class).speed);
+        doc.redo();
+        assertEquals(0, doc.byId.get(secondId).get(Controller.class).received);
+    }
+
+    @Test
+    void childOverridesSurviveRefreshAndMissingPrefabKeepsTheSavedScenePlayable() throws IOException {
+        var doc = document(null);
+        var root = doc.createEntity("Door", null);
+        var child = doc.createEntity("Handle", root);
+        Path prefab = directory.resolve("Door.prefab");
+        doc.savePrefab(root, prefab);
+        doc.placePrefab(prefab, new Vector3f());
+        String placedChild = doc.idOf(doc.primary().children().getFirst());
+        doc.byId.get(placedChild).transform().scale.set(3f);
+        child.transform().position.set(1, 2, 3);
+        doc.changed();
+        doc.applyPrefabOverrides(child);
+        assertEquals(new Vector3f(1, 2, 3), doc.byId.get(placedChild).transform().position);
+        assertEquals(new Vector3f(3f), doc.byId.get(placedChild).transform().scale);
+        Path scene = directory.resolve("Door.scene");
+        doc.save(scene);
+        Files.delete(prefab);
+        var opened = document(scene);
+        assertEquals(new Vector3f(3f), opened.byId.get(placedChild).transform().scale);
+        assertFalse(opened.problems.isEmpty());
+        assertThrows(IOException.class, () -> opened.applyPrefabOverrides(opened.byId.get(placedChild)));
+        assertFalse(Files.exists(prefab));
+    }
+
+    @Test
+    void refreshMergesExternalSourceEditsWithConflictingLocalOverrides() throws IOException {
+        var doc = document(null);
+        var player = doc.createEntity("Player", null);
+        doc.addComponent(player, new Controller());
+        Path prefab = directory.resolve("Player.prefab");
+        doc.savePrefab(player, prefab);
+        String original = doc.idOf(player);
+        doc.placePrefab(prefab, new Vector3f());
+        String copy = doc.idOf(doc.primary());
+        doc.primary().get(Controller.class).speed = 9f;
+        doc.changed();
+
+        var json = SceneFile.read(prefab);
+        var node = Json.objects(json, "entities").getFirst();
+        var component = Json.objects(node, "components").getFirst();
+        var fields = Json.object(component, "fields");
+        fields.put("speed", 4); // JSON written by hand can use an integer for a float property.
+        fields.put("received", 11);
+        SceneFile.write(prefab, json);
+        assertTrue(doc.refreshPrefabs(null).isEmpty());
+        assertEquals(4f, doc.byId.get(original).get(Controller.class).speed);
+        assertTrue(doc.prefabOverrides(doc.byId.get(original)).isEmpty());
+        assertEquals(9f, doc.byId.get(copy).get(Controller.class).speed);
+        assertEquals(11, doc.byId.get(copy).get(Controller.class).received);
+        assertEquals(1, doc.prefabOverrides(doc.byId.get(copy)).size());
+        doc.refreshPrefabs(doc.byId.get(copy));
+        assertEquals(4f, doc.byId.get(copy).get(Controller.class).speed);
+    }
+
+    @Test
+    void usagesGroupChildOverridesByNearestPlacementAndOverlayUnsavedEdits() throws Exception {
+        var doc = document(null);
+        var original = doc.createEntity("Player", null);
+        var hand = doc.createEntity("Hand", original);
+        doc.addComponent(hand, new Controller());
+        Path asset = directory.resolve("Player.prefab");
+        doc.savePrefab(original, asset);
+        doc.placePrefab(asset, new Vector3f());
+        Entity nested = doc.primary();
+        nested.setName("Player");
+        doc.reparent(nested, original, Integer.MAX_VALUE);
+        nested.children().getFirst().get(Controller.class).speed = 9f;
+        nested.children().getFirst().tag("modified");
+        Path level = directory.resolve("Level.scene");
+        doc.save(level);
+        Path other = directory.resolve("Other.scene");
+        Files.copy(level, other);
+        var originalRow = new AssetUsages.Use(level, doc.idOf(original), "Player", 0, false);
+        var nestedRow = new AssetUsages.Use(level, doc.idOf(nested), "Player", 2, false);
+        var resolver = new org.zeronura.nulzs.core.Assets(List.of(directory), () -> false);
+        var loader = getClass().getClassLoader();
+        assertEquals(List.of(originalRow, nestedRow), PrefabUsages.live(directory, asset, doc));
+        var index = AssetUsages.scan(directory, resolver, loader);
+        assertEquals(List.of(originalRow, nestedRow), index.prefabs().get(asset).stream()
+                .filter(use -> level.equals(use.scene())).toList());
+
+        doc.delete(List.of(nested));
+        hand.get(Controller.class).speed = 7f;
+        doc.changed();
+        try (var usages = new AssetUsages()) {
+            AssetUsages.Results result;
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+            do {
+                result = usages.find(directory, resolver, asset, AssetKind.PREFAB, doc, loader);
+                if (!result.searching()) break;
+                Thread.sleep(5);
+            } while (System.nanoTime() < deadline);
+            assertFalse(result.searching());
+            assertEquals(List.of(new AssetUsages.Use(level, originalRow.id(), "Player", 1, false),
+                    new AssetUsages.Use(other, originalRow.id(), "Player", 0, false),
+                    new AssetUsages.Use(other, nestedRow.id(), "Player", 2, false)), result.uses());
+        }
+
+        // An old saved override that now equals the prefab default is inherited when the scene opens.
+        hand.get(Controller.class).speed = 9f;
+        doc.changed();
+        doc.applyPrefabOverrides(hand);
+        var updated = AssetUsages.scan(directory, resolver, loader);
+        assertEquals(1, updated.prefabs().get(asset).stream()
+                .filter(use -> other.equals(use.scene()) && nestedRow.id().equals(use.id())).findFirst().orElseThrow().overrides());
+    }
+
     private static void assertLocal(Entity root) {
         assertNull(root.parent());
         assertEquals(1, root.children().size());
@@ -106,8 +270,10 @@ class ScenePrefabTest {
         Files.writeString(file, "existing contents");
         assertThrows(IOException.class, () -> document.savePrefab(entity, file));
         assertEquals("existing contents", Files.readString(file));
+        assertEquals(before, document.recorded());
         Path broken = directory.resolve("Broken.prefab");
         document.savePrefab(entity, broken);
+        before = document.recorded();
         var json = SceneFile.read(broken);
         json.put("entities", List.of(Map.of("id", "a"), Map.of("id", "b", "parent", "b")));
         SceneFile.write(broken, json);
