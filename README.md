@@ -98,6 +98,21 @@ After the agent writes files, choose **Assets → Refresh**, click **Compile**, 
 
 **Audio Source.** Drag an Ogg Vorbis (`.ogg`) clip from the Project tray onto an entity, or choose **Add Component → Audio → Audio Source** and pick a clip. Use **Preview Clip** to audition it at the component's volume. **Play On Start** plays it once when the entity first runs. A 3D source plays at the entity’s world position, with the scene camera as listener. Scripts can trigger it again with `source.play()`. Select the clip file to see **Inspector → Used By** and jump to an entity. Clips renamed or moved in the Project tray retain their scene and prefab references.
 
+**Start with a playable character.** In the Project Hub, leave **Third-person starter** checked. Open the project in Studio and press **Play**. WASD or the left stick moves, Shift or L3 sprints, and Space or gamepad A jumps. Click the game view to orbit with the mouse and press Escape to release it. The player is a linked prefab in `assets/prefabs/ThirdPersonPlayer.prefab`. To add it to an existing 3D scene, choose **Create → Third-Person Player**. This command disables the scene's fixed Camera View 3D components so the follow camera controls the view.
+
+**Edit the project's controls.** Stop Play, then open **Tools → Input Actions**. Click a keyboard slot and press a key or mouse button. Delete clears the slot and Escape cancels capture. Choose buttons or stick directions in the gamepad columns, even without a controller connected. **Save Bindings** writes `assets/settings/input-actions.json` for Studio and the standalone game. Personal keyboard overrides take precedence. Custom actions added here are available to scripts through `input().actions().isPressed("interact")`.
+
+**Build a game interface.** Open **Tools → Game UI Canvas** with Play stopped. The starter layout has Title, HUD, and Pause pages. Select a page, drag an element in the preview, and set its anchor, size, or text. Switch between 1280 × 720 and 1024 × 768 to check placement. **Apply Canvas** makes one undoable scene edit. Save the scene to use it in the standalone game.
+
+- Choose **Show on start → HUD** for a level that begins immediately. A **Load Scene** button opens the selected project scene. **Restart** reloads the current level and returns to its HUD. In Studio, Stop returns you to the scene you were editing.
+- Escape or the controller Menu button pauses and resumes gameplay. To drive the starter health bar from a component, call `scene().gameCanvas().setValue("health", currentHealth / (float) maxHealth)` on a scene with a canvas. Bars start full and accept fractions from 0 to 1.
+
+**Animate a character in Play mode.** Select a skinned model with imported clips and open **Model 3D → 3D Animator → Create Animator Controller**. Name the asset, check the **Idle** and **Walk** clip assignments, and choose **Save Controller**. Save the scene or prefab to keep its assignment. The reusable file lives in `assets/animations/`. Other models and prefabs can pick it in the **Controller** field.
+
+- Click a state to change its name, clip, or outgoing transitions. Drag a clip from the graph's clip selector onto a state to replace its clip, or onto the empty graph to add a state. The first state is the entry. When multiple conditions match, the first matching transition wins. Use the up button on a transition to test it earlier.
+- **Speed** is horizontal movement in world units per second. The starter graph enters Walk above 0.1. Recognized Run and Jump clips add running and airborne states. Adjust the speed thresholds and fade durations for your character.
+- Press **Play** and open **Open Animator Controller** to see the active state highlighted. A Character Controller 3D on the model or a parent supplies velocity and ground contact. Other models use their horizontal movement and default to grounded. Scripts can drive both inputs with `model.setAnimationMotion(speed, grounded)` and restore automatic inputs with `model.useCharacterMotion()`.
+
 **Animate a 3D rig.** Drop a skinned model into the scene, select its entity, then open **Model 3D → 3D Animator → Edit Animation** in the Inspector.
 
 - For **FK Rotation**, choose a joint and rotate it in degrees. Its children follow. To animate a shoulder raise, set a key at frame 0, change **Frame** to 30, then rotate the shoulder.

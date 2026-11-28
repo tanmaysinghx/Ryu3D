@@ -137,6 +137,20 @@ public final class InputMap {
         this.input = input;
     }
 
+    /** Discards all definitions and overrides belonging to the game that just closed. */
+    public void clearForGame() {
+        bindings.clear();
+        definitions.clear();
+        saved.clear();
+        padBindings.clear();
+        padWasDown.clear();
+    }
+
+    void replacePadBindings(String action, List<PadBinding> next) {
+        padBindings.put(action, new ArrayList<>(next));
+        padWasDown.remove(action);
+    }
+
     /** Adds controller buttons to an action. */
     public InputMap bindPad(String action, int... buttons) {
         List<PadBinding> list = padBindings.computeIfAbsent(action, a -> new ArrayList<>());

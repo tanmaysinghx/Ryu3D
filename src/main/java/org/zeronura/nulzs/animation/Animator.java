@@ -131,10 +131,17 @@ public class Animator {
     private double timeSeconds;
     private double timeTicks;
 
+    /** A state transition starts its incoming clip on an independent clock. */
+    void setBlendAtTime(AnimationClip clip, float weight, double seconds) {
+        setBlend(clip, weight);
+        blendSeconds = seconds;
+    }
+
     /** The clip mixed into the main one, or null — see {@link #setBlend}. */
     private AnimationClip blendClip;
     private float blendWeight;
     private double blendTicks;
+    private double blendSeconds = Double.NaN;
 
     public Animator(Model model) {
         this.model = model;
@@ -245,6 +252,7 @@ public class Animator {
      * {@link PoseOverlay}s still win over both clips on their own part of the skeleton.
      */
     public void setBlend(AnimationClip clip, float weight) {
+        blendSeconds = Double.NaN;
         this.blendClip = clip;
         this.blendWeight = clip == null ? 0f : Math.clamp(weight, 0f, 1f);
     }
@@ -320,7 +328,9 @@ public class Animator {
         timeTicks = 0.0;
         if (currentClip != null) {
             timeTicks = ClipSampler.loopTicks(currentClip, timeSeconds);
-            if (blendClip != null && blendWeight > 0f && currentClip.cycleTicks() > 0.0) {
+            if (blendClip != null && Double.isFinite(blendSeconds)) {
+                blendTicks = ClipSampler.loopTicks(blendClip, blendSeconds);
+            } else if (blendClip != null && blendWeight > 0f && currentClip.cycleTicks() > 0.0) {
                 double phase = (timeTicks - currentClip.startTicks()) / currentClip.cycleTicks();
                 blendTicks = blendClip.startTicks() + phase * blendClip.cycleTicks();
             }

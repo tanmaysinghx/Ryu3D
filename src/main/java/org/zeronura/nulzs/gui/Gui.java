@@ -133,6 +133,7 @@ public final class Gui {
     private int width;
     private int height;
     private float uiScale = 1f;
+    private final List<Rect> pointerRegions = new ArrayList<>();
     private boolean pointerOverUi;
     private boolean pointerOverUiLastFrame;
     private String active;
@@ -204,6 +205,7 @@ public final class Gui {
         targets.clear();
         hoverCount = 0;
         pointedAt.clear();
+        pointerRegions.clear();
         inScene = true;
         ui.begin((float) width, (float) height);
     }
@@ -593,9 +595,18 @@ public final class Gui {
         return height;
     }
 
+    /** Reserves a visible HUD control for presses arriving between drawing it and the next simulation step. */
+    public void reservePointer(Rect bounds) {
+        if (!pointerBlocked) pointerRegions.add(bounds);
+    }
+
     /** Whether the UI has the mouse — the scene ignores world clicks while this is true. */
     public boolean wantsPointer() {
-        return pointerOverUi || pointerOverUiLastFrame;
+        if (pointerOverUi || pointerOverUiLastFrame) return true;
+        for (Rect rect : pointerRegions) {
+            if (rect.contains(mouseX(), mouseY())) return true;
+        }
+        return false;
     }
 
     /** Whether a text field is taking keyboard input, so gameplay should ignore typing. */

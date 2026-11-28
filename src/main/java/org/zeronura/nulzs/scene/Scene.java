@@ -15,7 +15,10 @@ import org.zeronura.nulzs.graphics2d.SpriteRenderer;
 import org.zeronura.nulzs.graphics3d.World3D;
 import org.zeronura.nulzs.gui.Gui;
 import org.zeronura.nulzs.gui.Tweens;
+import org.zeronura.nulzs.input.Gamepad;
 import org.zeronura.nulzs.input.Input;
+import org.zeronura.nulzs.input.Key;
+import org.zeronura.nulzs.ui.Rect;
 import org.zeronura.nulzs.input.MouseButton;
 import org.zeronura.nulzs.physics2d.Physics2DWorld;
 import org.zeronura.nulzs.render.ScreenEffects;
@@ -48,6 +51,26 @@ import static org.lwjgl.opengl.GL33.*;
  * a new one to show it again.
  */
 public class Scene {
+    private GameCanvas gameCanvas;
+
+    public GameCanvas gameCanvas() { return gameCanvas; }
+    public void setGameCanvas(GameCanvas canvas) { gameCanvas = canvas; }
+
+    /** Draw and dispatch a scene canvas in the window or an editor viewport. */
+    public void drawGameCanvas(Gui gui, Rect view, boolean interactive, GameCanvas.SceneChange change) {
+        if (gameCanvas == null) return;
+        var button = gameCanvas.draw(gui, view, gameCanvas.page(), interactive && !input().isCursorCaptured());
+        if (button != null) {
+            gameCanvas.activate(button, change);
+            if (gameCanvas.blocksSimulation()) input().setCursorCaptured(false);
+        }
+    }
+
+    protected void changeCanvasScene(boolean restart, String target) throws java.io.IOException {
+        if (restart) throw new IllegalStateException("Restart requires a scene file");
+        FileScene.open(engine, target, false);
+    }
+
 
     private Engine engine;
     private final List<Entity> entities = new ArrayList<>();
@@ -372,6 +395,7 @@ public class Scene {
     }
 
     final void fixedUpdate(float dt) {
+        if (gameCanvas != null && gameCanvas.blocksSimulation()) return;
         if (world3D != null) {
             world3D.beginFixedStep();
         }
@@ -397,6 +421,16 @@ public class Scene {
     }
 
     final void update(float dt) {
+        if (gameCanvas != null) {
+            if (gameCanvas.page() != GameCanvas.Page.TITLE && (input().isKeyPressed(Key.ESCAPE)
+                    || input().gamepad().isPressed(Gamepad.START))) {
+                if (input().isKeyPressed(Key.ESCAPE)) input().consumeKey(Key.ESCAPE);
+                if (input().gamepad().isPressed(Gamepad.START)) input().claimPad(Gamepad.START);
+                input().setCursorCaptured(false);
+                gameCanvas.show(gameCanvas.page() == GameCanvas.Page.PAUSE ? GameCanvas.Page.HUD : GameCanvas.Page.PAUSE);
+            }
+            if (gameCanvas.blocksSimulation()) return;
+        }
         tweens.update(dt);
         scheduler.update(dt);
         dispatchPointer();
@@ -421,7 +455,7 @@ public class Scene {
     final void render(float alpha, boolean clearScreen, boolean drawGui) {
         DebugMode.begin(this);
         try {
-            drawFrame(alpha, clearScreen, drawGui);
+            drawFrame(gameCanvas != null && gameCanvas.blocksSimulation() ? 1f : alpha, clearScreen, drawGui);
         } finally {
             DebugMode.end();
         }
@@ -495,6 +529,10 @@ public class Scene {
             Gui gui = engine.gui();
             gui.begin(engine.width(), engine.height());
             onGui(gui);
+            if (gameCanvas != null) {
+                drawGameCanvas(gui, new Rect(0, 0, gui.width(), gui.height()),
+                        engine.scenes().current() == this, this::changeCanvasScene);
+            }
             gui.end();
             DebugMode.end();
         }

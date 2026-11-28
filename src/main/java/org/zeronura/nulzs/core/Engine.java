@@ -9,6 +9,7 @@ import org.zeronura.nulzs.gui.Gui;
 import org.zeronura.nulzs.gui.TouchControls;
 import org.zeronura.nulzs.input.Input;
 import org.zeronura.nulzs.input.Key;
+import org.zeronura.nulzs.input.ProjectInputActions;
 import org.zeronura.nulzs.input.StandardActions;
 import org.zeronura.nulzs.render.Renderer;
 import org.zeronura.nulzs.render.ScreenEffects;
@@ -139,7 +140,7 @@ public final class Engine {
                 System.err.println("[Engine] No audio device; continuing silently.");
             }
             input.setTouchMode(Boolean.getBoolean("engine.touch"));
-            StandardActions.define(input.actions());
+            reloadProjectInputActions();
             initialGame.configureWindow(this);
             framebufferWidth = window.getWidth();
             framebufferHeight = window.getHeight();
@@ -431,7 +432,7 @@ public final class Engine {
         window.setTitle(nextConfig.title());
         settings = UserSettings.load(UserSettings.fileFor(nextConfig), nextConfig);
         // The next game's controls start from the defaults and its own saved changes, not this game's.
-        input.actions().resetToDefaults();
+        reloadProjectInputActions();
         configureWindowAfterSwap = deferPendingWindow;
         if (!configureWindowAfterSwap) {
             next.configureWindow(this);
@@ -486,6 +487,24 @@ public final class Engine {
 
     public Input input() {
         return input;
+    }
+
+    /** Loads this project's defaults and then the user's keyboard overrides. Also used after a Studio edit. */
+    public void reloadProjectInputActions() {
+        var map = input.actions();
+        map.clearForGame();
+        StandardActions.define(map);
+        if (!assets.roots().isEmpty()) {
+            Path file = assets.roots().getFirst().resolve(ProjectInputActions.FILE);
+            if (java.nio.file.Files.isRegularFile(file)) {
+                try {
+                    ProjectInputActions.read(file).apply(map);
+                } catch (java.io.IOException | IllegalArgumentException e) {
+                    System.err.println("[Input] Could not load " + file + ": " + e.getMessage());
+                }
+            }
+        }
+        map.restore(settings.bindings());
     }
 
     /** The running game's player settings. Change them, then call {@link #applySettings()}. */

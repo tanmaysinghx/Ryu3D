@@ -104,6 +104,9 @@ public final class SceneFile {
         List<String> problems = new ArrayList<>();
         SceneSettings settings = SceneSettings.fromJson(json.get("settings"), problems);
         settings.apply(scene);
+        if (json.containsKey("canvas")) {
+            scene.setGameCanvas(GameCanvas.fromJson(Json.object(json, "canvas"), problems));
+        }
         Map<String, Entity> byId = new HashMap<>();
         Map<Entity, String> ids = new HashMap<>();
         instantiateEntities(Json.objects(json, "entities"), scene, loader, byId, ids, false, problems);
@@ -261,6 +264,7 @@ public final class SceneFile {
         Map<String, Object> json = new LinkedHashMap<>();
         json.put("format", (long) FORMAT);
         json.put("settings", settings.toJson());
+        if (scene.gameCanvas() != null) json.put("canvas", scene.gameCanvas().toJson());
         json.put("entities", serializeEntities(scene.roots(), ids));
         if (editor != null && !editor.isEmpty()) {
             json.put("editor", editor);

@@ -4,6 +4,8 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.zeronura.nulzs.asset.Model;
 import org.zeronura.nulzs.animation.Animator;
+import org.zeronura.nulzs.animation.AnimatorController;
+import org.zeronura.nulzs.data.Json;
 import org.zeronura.nulzs.animation.RigAnimation;
 import org.zeronura.nulzs.nodes.render.NodeMaterial;
 import org.zeronura.nulzs.nodes.render.NodeMesh;
@@ -41,6 +43,65 @@ public class Model3D extends ModelRenderer implements WearsMaterial, StoresData 
     @Tooltip("Baked: the materials and textures in the model file. Or a shader from the Shader Tool: a saved one, "
             + "or one of its own")
     public String material = "";
+
+    @Asset({"animator.json"})
+    @Tooltip("Shared state graph for this model's imported clips. Leave empty for single-clip playback.")
+    public String controller = "";
+
+    private String loadedController = "";
+    private AnimatorController controllerGraph;
+    private AnimatorController.Player controllerPlayer;
+    private String controllerProblem;
+    private final Vector3f lastPosition = new Vector3f();
+    private final Vector3f currentPosition = new Vector3f();
+    private boolean measuredPosition;
+    private boolean manualMotion;
+    private float motionSpeed;
+    private boolean grounded = true;
+
+    public AnimatorController controllerGraph() { return controllerGraph; }
+    public String controllerProblem() { return controllerProblem; }
+    public int activeAnimationState() { return controllerPlayer == null ? -1 : controllerPlayer.activeState(); }
+
+    /** Overrides the automatic Speed and Grounded inputs until useCharacterMotion is called. */
+    public void setAnimationMotion(float speed, boolean onGround) {
+        manualMotion = true;
+        motionSpeed = speed;
+        grounded = onGround;
+    }
+
+    public void useCharacterMotion() {
+        manualMotion = false;
+        measuredPosition = false;
+    }
+
+    @Override
+    protected void update(float dt) {
+        if (controllerPlayer == null) {
+            super.update(dt);
+            return;
+        }
+        if (animator == null) animator = new Animator(model);
+        if (!manualMotion) {
+            CharacterController3D character = null;
+            for (var owner = entity(); owner != null && character == null; owner = owner.parent()) {
+                character = owner.get(CharacterController3D.class);
+            }
+            transform().worldPosition(currentPosition);
+            if (character != null && character.body() != null && !character.isFreeMovement()) {
+                var velocity = character.body().velocity();
+                motionSpeed = (float) Math.hypot(velocity.x, velocity.z);
+                grounded = character.isOnGround();
+            } else {
+                motionSpeed = measuredPosition && dt > 0 ? (float) Math.hypot(
+                        currentPosition.x - lastPosition.x, currentPosition.z - lastPosition.z) / dt : 0;
+                grounded = character == null;
+            }
+            lastPosition.set(currentPosition);
+            measuredPosition = true;
+        }
+        controllerPlayer.advance(animator, dt, playbackSpeed, motionSpeed, grounded);
+    }
 
     private final RigAnimation rigAnimation = new RigAnimation();
     private boolean previewed;
@@ -204,7 +265,8 @@ public class Model3D extends ModelRenderer implements WearsMaterial, StoresData 
         String wanted = path == null ? "" : path.trim();
         var assets = scene() != null && scene().engine() != null ? scene().assets() : null;
         int revision = assets == null ? -1 : assets.locationRevision();
-        if (!wanted.equals(loadedPath) || revision != loadedRevision) {
+        boolean reloadAssets = !wanted.equals(loadedPath) || revision != loadedRevision;
+        if (reloadAssets) {
             Model previous = model;
             loadedRevision = revision;
             loadedPath = wanted;
@@ -221,6 +283,24 @@ public class Model3D extends ModelRenderer implements WearsMaterial, StoresData 
             if (model != previous) {
                 animator = null;
                 loadedClip = Integer.MIN_VALUE;
+            }
+        }
+        String choice = controller == null ? "" : controller.trim();
+        if (reloadAssets || !choice.equals(loadedController)) {
+            if (controllerPlayer != null) loadedClip = Integer.MIN_VALUE;
+            loadedController = choice;
+            controllerGraph = null;
+            controllerPlayer = null;
+            controllerProblem = null;
+            measuredPosition = false;
+            if (!choice.isEmpty() && assets != null && model != null && model.getBoneCount() > 0) {
+                try {
+                    controllerGraph = AnimatorController.load(Json.parseObject(assets.text(choice)));
+                    controllerPlayer = new AnimatorController.Player(controllerGraph, model.getAnimationClips());
+                } catch (RuntimeException e) {
+                    controllerProblem = e.getMessage();
+                    System.err.println("[Animator Controller] " + choice + ": " + controllerProblem);
+                }
             }
         }
         if (clip != loadedClip && model != null) {

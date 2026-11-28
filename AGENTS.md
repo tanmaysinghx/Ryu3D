@@ -24,6 +24,15 @@ Ryu3D is a Java 25 and LWJGL game engine with a custom 2D and 3D editor. The edi
 | Phase 1 · Asset pipeline | Sprite textures have stable IDs, move and rename support, legacy path resolution, and per-image Smooth or Pixel Art filtering in the Inspector. The image Inspector lists Sprite2D usages across project scenes, includes unsaved edits, and opens the selected entity. Model3D fields use stable IDs in scenes and prefabs and resolve historical paths after Project tray moves. The model Inspector lists entities using a model across saved scenes and unsaved edits, and opens the selected entity. Audio Source supports Ogg Vorbis clips, Inspector preview, volume and Play On Start. Sound IDs survive project file and folder moves, and the clip Inspector lists scene usages. Additional import settings are pending. |
 | Scene prefabs · Create and place | Save a selected entity tree as a project prefab, drag copies into a scene, and undo each placement. Internal entity, component and signal references stay within each copy. Saved originals and new placements link by stable prefab asset and member IDs. Project file and folder moves preserve links, and historical paths migrate older scenes on save. The Inspector lists property overrides and supports Apply to Prefab and Revert. Scene open, runtime load, and Project Refresh update inherited properties. The prefab Inspector lists linked placements across scenes, totals child overrides per placement, and includes unsaved changes. |
 
+## Game development roadmap
+
+- [x] **1. Character animation.** Reusable Animator Controller assets, editable state graphs, Speed and Grounded conditions, timed crossfades, and active-state highlighting in Play. The first milestone uses the same character prefab and controller in two scenes.
+- [x] **2. Player setup.** Project Hub offers a playable third-person starter, and Create can place its linked prefab in an existing scene. Tools → Input Actions edits keyboard, mouse, gamepad buttons, and stick directions for Studio Play and the standalone game.
+- [x] **3. Game UI and scene flow.** Tools → Game UI Canvas authors anchored labels, buttons, and script-driven health bars on Title, HUD, and Pause pages. Studio Play and standalone games share the layout and scene actions. Verified pause, restart, and loading another scene at 1280 × 720 and 1024 × 768.
+- [ ] **4. NPCs and encounters.** NavMesh baking, navigation agents, patrol points, and a Scene overlay explaining blocked paths.
+- [ ] **5. Sound and effects.** Music, SFX, and UI mixer groups, particle previews, and animation events for frame-timed footsteps and effects.
+- [ ] **6. Build and ship.** Desktop game build profiles, startup scene selection, missing-asset checks, subsystem CPU profiling, and a build report. Verify an exported game on a clean machine.
+
 ## Updating the icons
 
 Edit the 24-unit glyph paths in `Icon.java` and regenerate `src/main/resources/editor/icons.png` from the repository root.

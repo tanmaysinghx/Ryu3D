@@ -2,6 +2,13 @@ package org.zeronura.nulzs.project;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.zeronura.nulzs.input.ProjectInputActions;
+import org.zeronura.nulzs.graphics3d.CharacterController3D;
+import org.zeronura.nulzs.graphics3d.ThirdPersonController;
+import org.zeronura.nulzs.scene.ScenePrefab;
+import org.zeronura.nulzs.scene.PrefabLinks;
+import org.zeronura.nulzs.data.Json;
+import org.zeronura.nulzs.scene.SceneFile;
 
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
@@ -23,6 +30,25 @@ class ProjectCreatorTest {
 
     private ProjectCreator creator() {
         return new ProjectCreator(temp.resolve("projects"), temp.resolve("src"));
+    }
+
+    @Test
+    void thirdPersonMainContainsALinkedPlayerAndMatchingProjectControls() throws IOException {
+        var project = creator().createThirdPersonProject("Runner", "");
+        Path assets = project.assetsDirectory();
+        var main = SceneFile.read(assets.resolve("scenes/Main.scene"));
+        var entities = Json.objects(main, "entities");
+        var player = entities.stream().filter(e -> "Player".equals(e.get("name"))).findFirst().orElseThrow();
+        var link = PrefabLinks.read(player);
+        assertTrue(link.root());
+        assertNotNull(link.assetId());
+        assertEquals(ProjectCreator.PLAYER_PREFAB, link.asset());
+        assertTrue(entities.stream().noneMatch(e -> "Main Camera".equals(e.get("name"))));
+        var prefab = ScenePrefab.load(assets.resolve(link.asset()), getClass().getClassLoader());
+        assertTrue(prefab.has(ThirdPersonController.class));
+        assertTrue(prefab.has(CharacterController3D.class));
+        assertEquals(ProjectInputActions.defaults(),
+                ProjectInputActions.read(assets.resolve(ProjectInputActions.FILE)));
     }
 
     @Test

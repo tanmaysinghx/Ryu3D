@@ -344,6 +344,11 @@ final class ViewportPanel {
             ui.textCentered("No scene open", content, Theme.TEXT_MUTED);
             return;
         }
+        if (studio.playing() && doc.scene.gameCanvas() != null) {
+            doc.scene.drawGameCanvas(ui.gui, content, !studio.paused(), studio::changePlayScene);
+            ui.gui.outline(content, 1f, studio.paused() ? Theme.WARNING : Theme.PLAY);
+            return;
+        }
         if (studio.playing()) {
             ui.gui.outline(content, 2f, studio.paused() ? Theme.WARNING.withAlpha(0.8f) : Theme.PLAY.withAlpha(0.8f));
         }

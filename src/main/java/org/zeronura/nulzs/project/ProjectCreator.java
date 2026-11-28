@@ -1,6 +1,16 @@
 package org.zeronura.nulzs.project;
 
 import org.zeronura.nulzs.core.EngineConfig;
+import org.zeronura.nulzs.core.Assets;
+import org.zeronura.nulzs.data.Json;
+import org.zeronura.nulzs.graphics2d.Color;
+import org.zeronura.nulzs.graphics3d.CharacterController3D;
+import org.zeronura.nulzs.graphics3d.ThirdPersonController;
+import org.zeronura.nulzs.graphics3d.Shape3D;
+import org.zeronura.nulzs.input.ProjectInputActions;
+import org.zeronura.nulzs.scene.Entity;
+import org.zeronura.nulzs.scene.SceneFile;
+import org.zeronura.nulzs.scene.ScenePrefab;
 
 import javax.lang.model.SourceVersion;
 import java.io.IOException;
@@ -9,6 +19,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -214,6 +227,42 @@ public final class ProjectCreator {
                 Files.write(scenes.resolve("Main.scene"), in.readAllBytes());
             }
         }
+        return project;
+    }
+
+    public static final String PLAYER_PREFAB = "prefabs/ThirdPersonPlayer.prefab";
+
+    /** Creates the starter prefab once; a project may customize and reuse it thereafter. */
+    public static Path ensurePlayerPrefab(Path assets) throws IOException {
+        Path file = assets.resolve(PLAYER_PREFAB);
+        if (Files.isRegularFile(file)) return file;
+        Entity player = new Entity("Player");
+        player.add(new CharacterController3D());
+        player.add(new ThirdPersonController());
+        Entity body = player.addChild(new Entity("Body"));
+        body.transform().position.y = 0.9f;
+        body.add(new Shape3D(Shape3D.Kind.CAPSULE, 0.7f, 1.8f, 0.7f, Color.rgb(0x547999)));
+        Entity visor = player.addChild(new Entity("Visor"));
+        visor.transform().position.set(0, 1.4f, 0.29f);
+        visor.add(new Shape3D(Shape3D.Kind.CUBE, 0.48f, 0.13f, 0.16f, Color.rgb(0xB9E8FF)));
+        ScenePrefab.save(file, player, Map.of(player, "player", body, "body", visor, "visor"));
+        return file;
+    }
+
+    public ProjectInfo createThirdPersonProject(String name, String description) throws IOException {
+        ProjectInfo project = createSceneProject(name, description);
+        Path root = project.assetsDirectory().toAbsolutePath();
+        Path prefab = ensurePlayerPrefab(root);
+        var assets = new Assets(List.of(root), () -> false);
+        Entity player = ScenePrefab.load(prefab, ProjectCreator.class.getClassLoader(), PLAYER_PREFAB, assets);
+        player.transform().position.set(0, 0, 3);
+        Path main = root.resolve("scenes/Main.scene");
+        var scene = SceneFile.read(main);
+        var entities = Json.list(scene, "entities");
+        entities.removeIf(entry -> entry instanceof Map<?, ?> e && "maincam1".equals(e.get("id")));
+        entities.addAll(SceneFile.serializeEntities(List.of(player), new HashMap<>()));
+        SceneFile.write(main, scene);
+        ProjectInputActions.defaults().write(root.resolve(ProjectInputActions.FILE));
         return project;
     }
 

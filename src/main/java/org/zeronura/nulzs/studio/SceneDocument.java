@@ -504,6 +504,10 @@ final class SceneDocument {
     }
 
     void placePrefab(Path file, Vector3f at) throws IOException {
+        placePrefab(file, at, false);
+    }
+
+    void placePrefab(Path file, Vector3f at, boolean usePlayerCamera) throws IOException {
         Entity root = ScenePrefab.load(file, catalog.loader(), prefabPath(file), engine.assets());
         root.setName(uniqueName(root.name(), null));
         root.transform().position.set(at);
@@ -518,6 +522,12 @@ final class SceneDocument {
         List<Entity> tree = new ArrayList<>();
         addTree(root, tree);
         tree.forEach(this::idOf);
+        if (usePlayerCamera) {
+            for (Entity entity : scene.entities()) {
+                var camera = entity.get(org.zeronura.nulzs.graphics3d.CameraView3D.class);
+                if (camera != null) camera.setEnabled(false);
+            }
+        }
         select(root);
         changed();
         settle();

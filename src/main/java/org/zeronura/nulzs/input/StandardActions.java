@@ -20,6 +20,13 @@ public final class StandardActions {
     private StandardActions() {
     }
 
+    public static boolean isMovement(String action) {
+        return switch (action) {
+            case MOVE_FORWARD, MOVE_BACK, MOVE_LEFT, MOVE_RIGHT, SPRINT, JUMP -> true;
+            default -> false;
+        };
+    }
+
     /** Defines the standard actions on their default keys, or on what the player saved for them. */
     public static void define(InputMap actions) {
         actions.define(MOVE_FORWARD, "Move forward", MOVEMENT, Binding.key(Key.W), Binding.key(Key.UP));

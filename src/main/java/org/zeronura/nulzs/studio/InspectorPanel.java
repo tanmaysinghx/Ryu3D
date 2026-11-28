@@ -618,7 +618,21 @@ final class InspectorPanel {
         }
         if (component instanceof Model3D model && model.loaded() != null && model.loaded().getBoneCount() > 0
                 && section(ui, foldKey + ":rig", "3D Animator", Icon.RIG, null, null, null)) {
+            if (!model.loaded().getAnimationClips().isEmpty()) {
+                if (model.controllerProblem() != null) note(ui, model.controllerProblem(), Theme.WARNING);
+                boolean create = model.controller == null || model.controller.isBlank();
+                if (create ? !studio.playing() : model.controllerGraph() != null) {
+                    Rect graph = nextFieldRow();
+                    String action = create ? "Create Animator Controller" : "Open Animator Controller";
+                    if (visible(graph.y(), graph.height()) && ui.button(foldKey + ":graph", action, graph)) {
+                        AnimatorGraphDialog.open(studio, model);
+                    }
+                }
+            }
             if (studio.playing()) {
+                if (model.controllerGraph() != null && model.activeAnimationState() >= 0) {
+                    note(ui, "Active state: " + model.controllerGraph().states().get(model.activeAnimationState()).name(), Theme.PLAY);
+                }
                 note(ui, "Stop playback to edit keyframes.", Theme.TEXT_MUTED);
             } else {
                 rigInspector.draw(ui, this, model, foldKey, doc::changed);

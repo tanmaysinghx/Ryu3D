@@ -23,6 +23,7 @@ import org.zeronura.nulzs.graphics3d.Shape3D;
 import org.zeronura.nulzs.gui.Gui;
 import org.zeronura.nulzs.input.Key;
 import org.zeronura.nulzs.input.MouseButton;
+import org.zeronura.nulzs.input.ProjectInputActions;
 import org.zeronura.nulzs.project.ProjectCreator;
 import org.zeronura.nulzs.project.ProjectHub;
 import org.zeronura.nulzs.project.ProjectInfo;
@@ -32,6 +33,7 @@ import org.zeronura.nulzs.scene.ComponentFields;
 import org.zeronura.nulzs.scene.Entity;
 import org.zeronura.nulzs.scene.Scene;
 import org.zeronura.nulzs.scene.SceneFile;
+import org.zeronura.nulzs.scene.GameCanvas;
 import org.zeronura.nulzs.scene.ScenePrefab;
 import org.zeronura.nulzs.scene.SceneHost;
 import org.zeronura.nulzs.scene.SceneSettings;
@@ -133,6 +135,8 @@ final class StudioScene extends Scene {
     private boolean paused;
     private boolean stepOnce;
     private String playSnapshot;
+    private SceneDocument playOrigin;
+    private boolean originalView2D;
     private float fixedAccumulator;
 
     private final java.util.ArrayDeque<Dialog> dialogs = new java.util.ArrayDeque<>();
@@ -1327,6 +1331,9 @@ final class StudioScene extends Scene {
                     engine().applySettings();
                 }).checkedWhen(() -> engine().window().isFullscreen()));
         List<Menu.Item> toolsMenu = List.of(
+                new Menu.Command(Icon.PANELS, "Game UI Canvas...", () -> dialog(new GameCanvasDialog(doc, project.name(), assetsRoot())))
+                        .enabledWhen(() -> doc != null && !playing),
+                new Menu.Command(Icon.GEAR, "Input Actions...", () -> InputActionsDialog.open(this)).enabledWhen(() -> !playing),
                 new Menu.Command(Icon.PATH, "Path Tool", () -> startTool(pathTool)).checkedWhen(pathTool::drawing),
                 new Menu.Command(Icon.SHADER, "Shader Tool", this::openShaderTool).checkedWhen(this::shaderToolOpen),
                 new Menu.Command(Icon.GEOMETRY, "Geometry Nodes Tool", this::openGeometryTool).checkedWhen(this::geometryToolOpen),
@@ -1456,6 +1463,8 @@ final class StudioScene extends Scene {
                 new Menu.Command(Icon.ENTITY, "Empty Child", () -> create("Entity", doc == null ? null : doc.primary()))
                         .enabledWhen(() -> doc != null && doc.primary() != null),
                 Menu.SEPARATOR,
+                new Menu.Command(Icon.ENTITY, "Third-Person Player", this::placeStarterPlayer)
+                        .enabledWhen(() -> scene3D() && !playing),
                 new Menu.Sub(Icon.SHAPE, "3D Object", () -> List.of(
                         new Menu.Command(Icon.SHAPE, "Cube", () -> createShape(Shape3D.Kind.CUBE)),
                         new Menu.Command(Icon.SPHERE, "Sphere", () -> createShape(Shape3D.Kind.SPHERE)),
@@ -1481,6 +1490,24 @@ final class StudioScene extends Scene {
                         doc.addComponent(camera, new CameraView2D());
                     }
                 }));
+    }
+
+    private void placeStarterPlayer() {
+        try {
+            Path prefab = ProjectCreator.ensurePlayerPrefab(assetsRoot());
+            Path bindings = assetsRoot().resolve(ProjectInputActions.FILE);
+            if (!Files.exists(bindings)) {
+                ProjectInputActions.defaults().write(bindings);
+                engine().reloadProjectInputActions();
+            }
+            doc.placePrefab(prefab, viewport.spawnPoint(), true);
+            assets.refresh();
+            selectionChanged();
+            centerTab = SCENE_TAB;
+            status("Placed player with follow camera", false);
+        } catch (IOException | RuntimeException e) {
+            status("Could not place player: " + e.getMessage(), true);
+        }
     }
 
     /** The right-click menu for selected entities, in the hierarchy and the viewport. */
@@ -2866,6 +2893,7 @@ final class StudioScene extends Scene {
     }
 
     private void saveScene() {
+        stopPlaying();
         if (doc == null) {
             return;
         }
@@ -2897,6 +2925,7 @@ final class StudioScene extends Scene {
     }
 
     private void saveSceneAs(Runnable afterSave) {
+        stopPlaying();
         if (doc == null) {
             return;
         }
@@ -2981,7 +3010,8 @@ final class StudioScene extends Scene {
 
     /** Asks about unsaved changes to the scene before {@code then} throws it away. */
     private void confirmUnsavedScene(Runnable then) {
-        if (doc == null || !doc.dirty() || playing) {
+        stopPlaying();
+        if (doc == null || !doc.dirty()) {
             then.run();
             return;
         }
@@ -3029,6 +3059,8 @@ final class StudioScene extends Scene {
         ui.commitEdit();
         finishTools();
         playSnapshot = doc.recorded();
+        playOrigin = doc;
+        originalView2D = viewport.twoD;
         doc.recording = false;
         playing = true;
         paused = false;
@@ -3051,10 +3083,31 @@ final class StudioScene extends Scene {
         paused = false;
         ui.input.setCursorCaptured(false);
         engine().audio().stopEffects();
+        if (doc != playOrigin) doc.dispose();
+        doc = playOrigin;
+        playOrigin = null;
+        viewport.twoD = originalView2D;
         doc.recording = true;
         doc.restore(playSnapshot);
         playSnapshot = null;
         console.info("Stopped playing; the scene is as it was");
+    }
+
+    void changePlayScene(boolean restart, String target) throws IOException {
+        Path file = restart ? doc.file : assetsRoot().resolve(target).normalize();
+        boolean origin = java.util.Objects.equals(file == null ? null : file.toAbsolutePath().normalize(),
+                playOrigin.file == null ? null : playOrigin.file.toAbsolutePath().normalize());
+        Map<String, Object> json = origin ? Json.parseObject(playSnapshot) : SceneFile.read(file);
+        SceneDocument next = new SceneDocument(engine(), catalog, file, json);
+        next.recording = false;
+        if (restart && next.scene.gameCanvas() != null) {
+            next.scene.gameCanvas().show(GameCanvas.Page.HUD);
+        }
+        if (doc != playOrigin) doc.dispose();
+        doc = next;
+        viewport.twoD = next.settings.mode == SceneSettings.Mode.FLAT_2D;
+        fixedAccumulator = 0;
+        engine().audio().stopEffects();
     }
 
     private void togglePause() {
@@ -3760,7 +3813,8 @@ final class StudioScene extends Scene {
         if (!engine().window().shouldClose()) {
             return;
         }
-        boolean unsaved = (doc != null && doc.dirty() && !playing) || codeDocs.stream().anyMatch(CodeDocument::dirty)
+        SceneDocument authored = playing ? playOrigin : doc;
+        boolean unsaved = (authored != null && authored.dirty()) || codeDocs.stream().anyMatch(CodeDocument::dirty)
                 || shaderPanel.dirty() || geometryPanel.dirty() || spritePanel.dirty() || presetPanel.dirty()
                 || rigPanel.dirty();
         if (!unsaved) {
@@ -3774,6 +3828,7 @@ final class StudioScene extends Scene {
 
     /** Asks about every unsaved scene and script, then runs {@code then} unless cancelled. */
     private void confirmEverythingSaved(Runnable then) {
+        stopPlaying();
         List<String> unsaved = new ArrayList<>();
         if (doc != null && doc.dirty() && !playing) {
             unsaved.add(doc.name() + " (scene)");

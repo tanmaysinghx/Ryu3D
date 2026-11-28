@@ -1,5 +1,7 @@
 package org.zeronura.nulzs.scene;
 
+import org.zeronura.nulzs.core.Engine;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -24,6 +26,20 @@ public class FileScene extends Scene {
 
     private final String path;
     private SceneFile.Loaded loaded;
+    private Map<String, Object> prepared;
+    private boolean restarting;
+
+    static void open(Engine engine, String path, boolean restart) throws IOException {
+        FileScene next = new FileScene(path);
+        next.prepared = SceneFile.read(engine.assets().resolve(path));
+        next.restarting = restart;
+        engine.scenes().set(next);
+    }
+
+    @Override
+    protected void changeCanvasScene(boolean restart, String target) throws IOException {
+        open(engine(), restart ? path : target, restart);
+    }
 
     public FileScene(String path) {
         this.path = path;
@@ -42,7 +58,8 @@ public class FileScene extends Scene {
         }
         Map<String, Object> json;
         try {
-            json = SceneFile.read(file);
+            json = prepared != null ? prepared : SceneFile.read(file);
+            prepared = null;
         } catch (IOException e) {
             throw new UncheckedIOException("Could not read the scene " + file, e);
         }
@@ -53,6 +70,7 @@ public class FileScene extends Scene {
             refreshed.problems().forEach(message -> System.err.println("[FileScene] " + path + ": " + message));
         }
         loaded = SceneFile.instantiate(json, this, loader);
+        if (restarting && gameCanvas() != null) gameCanvas().show(GameCanvas.Page.HUD);
         for (String problem : loaded.problems()) {
             System.err.println("[FileScene] " + path + ": " + problem);
         }

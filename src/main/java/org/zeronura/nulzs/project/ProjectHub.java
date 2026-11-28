@@ -75,6 +75,7 @@ public final class ProjectHub implements Game {
         private List<ProjectInfo> projects = List.of();
         private String defaultProject;
         private String newName = "";
+        private boolean thirdPerson = true;
         private String status;
         private Color statusColor = ERROR;
         private float scroll;
@@ -527,7 +528,8 @@ public final class ProjectHub implements Game {
             gui.rect(new Rect(header.x(), header.y() + header.height() - 1f, header.width(), 1f), BORDER);
             gui.text("New project", header.x() + pad, header.centerY() - gui.textHeight(2.2f) * 0.5f, 2.2f, Color.WHITE);
 
-            gui.text("A blank 3D scene, ready to build on.", panel.x() + pad, panel.y() + headerH + 14f, 1.5f, style.mutedText);
+            thirdPerson = gui.toggle("Third-person starter", new Rect(panel.x() + pad, panel.y() + headerH + 10f,
+                    panel.width() - 2f * pad, 26f), thirdPerson);
 
             Rect field = new Rect(panel.x() + pad, panel.y() + headerH + 48f, panel.width() - 2f * pad, 38f);
             boolean wasFocused = gui.hasKeyboardFocus();
@@ -617,7 +619,8 @@ public final class ProjectHub implements Game {
                 return;
             }
             try {
-                ProjectInfo project = new ProjectCreator(projectsRoot, null).createSceneProject(candidate, "");
+                var creator = new ProjectCreator(projectsRoot, null);
+                ProjectInfo project = thirdPerson ? creator.createThirdPersonProject(candidate, "") : creator.createSceneProject(candidate, "");
                 report("Created " + project.name() + ". Click Edit to open it in Ryu3D Studio.", true);
                 newName = "";
                 refresh();
