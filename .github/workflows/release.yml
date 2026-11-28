@@ -60,7 +60,15 @@ jobs:
           cache: maven
 
       - name: Set Maven project version
-        run: mvn -B versions:set -DnewVersion="${{ steps.meta.outputs.version }}" -DgenerateBackupPoms=false
+        shell: bash
+        run: |
+          python3 -c "
+          import pathlib, re
+          p = pathlib.Path('pom.xml')
+          s = p.read_text()
+          s = re.sub(r'(<artifactId>nulzs-game-engine</artifactId>\s*<version>)[^<]+(</version>)', r'\g<1>${{ steps.meta.outputs.version }}\2', s, count=1)
+          p.write_text(s)
+          "
 
       - name: Build, test, and package
         run: mvn -B clean package
