@@ -59,8 +59,8 @@ final class InspectorPanel {
     }
 
     void draw(Ui ui, Rect area) {
-        ui.panelHeader(new Rect(area.x(), area.y(), area.width(), 30f), "Inspector", Icon.INFO);
-        Rect view = new Rect(area.x(), area.y() + 30f, area.width(), area.height() - 30f);
+        ui.panelHeader(new Rect(area.x(), area.y(), area.width(), 32f), "Inspector", Icon.INFO);
+        Rect view = new Rect(area.x(), area.y() + 32f, area.width(), area.height() - 32f);
         if (ui.pressed(view)) {
             studio.setFocus(StudioScene.Focus.INSPECTOR);
         }

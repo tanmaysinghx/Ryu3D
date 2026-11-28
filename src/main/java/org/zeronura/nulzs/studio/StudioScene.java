@@ -828,7 +828,7 @@ final class StudioScene extends Scene {
             return;
         }
         float button = Theme.CONTROL_SIZE;
-        float row = button + 2f;
+        float row = button + 4f;
         float x = shelf.centerX() - button * 0.5f;
         float contentHeight = 13f * row + 26f;
         boolean scrolls = contentHeight > shelf.height();

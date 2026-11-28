@@ -60,13 +60,13 @@ final class Theme {
     static final float SMALL_SCALE = 1.42f;
     static final float HEADING_SCALE = 1.72f;
     static final float CODE_SCALE = 1.6f;
-    static final float ICON_SIZE = 18f;
-    static final float SMALL_ICON_SIZE = 13f;
-    static final float CONTROL_SIZE = 26f;
+    static final float ICON_SIZE = 20f;
+    static final float SMALL_ICON_SIZE = 14f;
+    static final float CONTROL_SIZE = 28f;
 
-    static final float MENU_BAR_HEIGHT = 28f;
-    static final float TOOLBAR_HEIGHT = 34f;
-    static final float TAB_HEIGHT = 30f;
+    static final float MENU_BAR_HEIGHT = 30f;
+    static final float TOOLBAR_HEIGHT = 36f;
+    static final float TAB_HEIGHT = 32f;
     static final float STATUS_HEIGHT = 24f;
     static final float ROW = 24f;
     static final float FIELD_HEIGHT = 22f;

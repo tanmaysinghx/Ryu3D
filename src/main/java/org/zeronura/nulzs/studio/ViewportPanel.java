@@ -36,8 +36,8 @@ import static org.lwjgl.opengl.GL33.*;
  */
 final class ViewportPanel {
 
-    static final float HEADER_HEIGHT = 30f;
-    private static final float TOOL_SHELF_WIDTH = 42f;
+    static final float HEADER_HEIGHT = 32f;
+    private static final float TOOL_SHELF_WIDTH = 38f;
     private static final float COMPASS_SIZE = 86f;
     private static final List<AxisView> CAMERA_VIEWS = List.of(
             AxisView.FRONT, AxisView.RIGHT, AxisView.TOP, AxisView.BACK, AxisView.LEFT, AxisView.BOTTOM);

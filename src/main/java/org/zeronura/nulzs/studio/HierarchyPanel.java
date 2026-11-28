@@ -51,7 +51,7 @@ final class HierarchyPanel {
 
     void draw(Ui ui, Rect area) {
         SceneDocument doc = studio.doc();
-        Rect header = new Rect(area.x(), area.y(), area.width(), 30f);
+        Rect header = new Rect(area.x(), area.y(), area.width(), 32f);
         ui.fill(header, Theme.PANEL_HEADER);
         ui.hline(header.x(), header.y() + header.height() - 1f, header.width(), Theme.BORDER);
         Icon.HIERARCHY.drawInRow(ui, header.x() + 8f, header, Theme.MENU_ICON);

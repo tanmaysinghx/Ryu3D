@@ -215,7 +215,7 @@ final class AssetBrowser {
     }
 
     private void drawMain(Ui ui, Rect area) {
-        Rect bar = new Rect(area.x(), area.y(), area.width(), 30f);
+        Rect bar = new Rect(area.x(), area.y(), area.width(), 32f);
         ui.fill(bar, Theme.PANEL_HEADER);
         ui.hline(bar.x(), bar.y() + bar.height() - 1f, bar.width(), Theme.BORDER);
         float x = bar.x() + 6f;
