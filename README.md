@@ -88,6 +88,8 @@ The **Project Hub** lists your projects, launches or opens them in the editor, c
 +--------------------------------------------------------------+-----------------+
 ```
 
+**3D model references.** Place a model from the Project tray or select it in a Model3D component. Rename the model or move its folder in the Project tray to preserve scene and prefab references. Existing path-based scenes can resolve the previous path and acquire the stable ID on save. For multi-file models, move the containing folder so external buffers and textures keep their relative paths.
+
 **Scene prefabs.** Right-click an entity in the Hierarchy and choose **Save as Prefab**.
 Drag the resulting file from the Project tray into a scene, or choose **Add to Scene** in the Inspector.
 The original and each new placement link to a stable prefab ID. Renaming a prefab or moving its folder
@@ -113,12 +115,12 @@ remain independent. If a source file is unavailable, the scene opens with its la
 | Panel | Purpose |
 | --- | --- |
 | **Menu Bar & Toolbar** | Scene/project management, undo/redo, Play/Pause/Step (`Ctrl+P`), Compile (`Ctrl+B`), Run Game (`F5`), Debug, and Layout options |
-| **Scene View** | Orbit/fly in 3D or pan/zoom in 2D. Click the 6-sided XYZ compass to snap views; use the left tool shelf for Select, Move (`W`), Rotate (`E`), Scale (`R`), Local/World (`X`), Snap, and creation tools; drop assets directly into the scene |
+| **Scene View** | Orbit/fly in 3D or pan/zoom in 2D. Click the 6-sided XYZ compass to snap views; use the left tool shelf for Select, Hand (`H` to pan, Alt-drag to orbit in 3D), Move (`W`), Rotate (`E`), Scale (`R`), Local/World (`X`), Snap, and creation tools; drop assets directly into the scene |
 | **Hierarchy** | Entity tree with search, `F2` rename, drag-to-parent/reorder, and context actions |
 | **Inspector** | Entity name, tags, transform, and every component's public fields (sliders, enums, color picker, asset pickers, entity references, signals) plus **Add Component** |
 | **Connections** | Visual node graph of entity references, parent-child links, and wired `Signal` callbacks |
 | **Code Editor** | Multi-tab script editor with Java syntax highlighting, line numbers, auto-indent, `Ctrl+/` comments, `Ctrl+F` find, and inline compile error underlines |
-| **Project** | Folder tree + thumbnail/list browser with search, drag-and-drop into scenes/fields, and `.nulzs-asset` sidecar management for stable image and prefab IDs |
+| **Project** | Folder tree + thumbnail/list browser with search, drag-and-drop into scenes/fields, and `.nulzs-asset` sidecar management for stable image, model, and prefab IDs |
 | **Console & Problems** | Filterable logs and diagnostics; click any `File.java:12` location to jump straight to that line |
 | **Performance** | Live 120-frame interval graph, mean/peak frame time, and JVM heap readout (click the FPS readout in the status bar to open) |
 

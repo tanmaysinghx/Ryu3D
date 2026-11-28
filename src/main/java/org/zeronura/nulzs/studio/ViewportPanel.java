@@ -613,8 +613,10 @@ final class ViewportPanel {
             }
         }
         if (cameraDrag != null) {
-            float dx = ui.input.mouseDeltaX() / ui.gui.scale();
-            float dy = ui.input.mouseDeltaY() / ui.gui.scale();
+            // Motion before the press belongs to the pointer, not the camera.
+            boolean pressed = ui.input.isMousePressed(cameraDrag.button);
+            float dx = pressed ? 0f : ui.input.mouseDeltaX() / ui.gui.scale();
+            float dy = pressed ? 0f : ui.input.mouseDeltaY() / ui.gui.scale();
             if (!ui.input.isMouseDown(cameraDrag.button)) {
                 if (cameraDrag == CameraDrag.LOOK && !rightTravelled && hover) {
                     contextMenu(ui, doc, mx, my);

@@ -58,7 +58,7 @@ final class BakedLook {
         Vector4f base = material.getBaseColor() == null ? new Vector4f(1f) : material.getBaseColor();
         Texture texture = material.getBaseColorTexture();
         boolean pictured = texture != null && texture.getWidth() > 1 && texture.getHeight() > 1;
-        String picture = pictured ? writePicture(studio, model3D.path, material, texture) : null;
+        String picture = pictured ? writePicture(studio, studio.engine().assets().modelLabel(model3D.path), material, texture) : null;
         NodeCatalog.Entry imageEntry = catalog.byId("ShaderNodeTexImage");
         if (picture == null || imageEntry == null) {
             setColor(bsdf, base.x, base.y, base.z, 1f);

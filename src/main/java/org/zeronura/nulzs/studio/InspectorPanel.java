@@ -6,6 +6,7 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.zeronura.nulzs.graphics2d.Color;
 import org.zeronura.nulzs.graphics2d.Sprite2D;
+import org.zeronura.nulzs.graphics3d.Model3D;
 import org.zeronura.nulzs.render.Texture;
 import org.zeronura.nulzs.graphics3d.WearsMaterial;
 import org.zeronura.nulzs.scene.Asset;
@@ -794,9 +795,12 @@ final class InspectorPanel {
             case STRING -> {
                 Asset asset = property.asset();
                 if (asset != null) {
-                    boolean texture = property.field().getDeclaringClass() == Sprite2D.class && property.name().equals("image");
-                    assetField(ui, id, field, (String) value, asset.value(), texture, text -> {
-                        property.set(owner, texture ? studio.spriteImageReference(text) : text);
+                    Class<?> declaring = property.field().getDeclaringClass();
+                    AssetKind tracked = null;
+                    if (declaring == Sprite2D.class && property.name().equals("image")) tracked = AssetKind.IMAGE;
+                    if (declaring == Model3D.class && property.name().equals("path")) tracked = AssetKind.MODEL;
+                    assetField(ui, id, field, (String) value, asset.value(), tracked, text -> {
+                        property.set(owner, text);
                         changed.run();
                     });
                 } else {
@@ -1105,17 +1109,20 @@ final class InspectorPanel {
         }
     }
 
-    private void assetField(Ui ui, String id, Rect field, String value, String[] extensions, boolean texture,
-                            java.util.function.Consumer<String> set) {
+    private void assetField(Ui ui, String id, Rect field, String value, String[] extensions, AssetKind tracked,
+                            java.util.function.Consumer<String> assign) {
+        java.util.function.Consumer<String> set = text -> assign.accept(tracked == null ? text : studio.assetReference(text, tracked));
         Rect text = new Rect(field.x(), field.y(), field.width() - 26f, field.height());
         Rect pick = new Rect(field.x() + field.width() - 24f, field.y(), 24f, field.height());
-        String shown = texture ? studio.engine().assets().textureLabel(value) : value;
-        boolean missing = texture && value != null && !value.isBlank() && shown == null;
-        ui.monoField(id, text, shown == null ? "" : shown, missing ? "Missing texture" : "none", set);
+        String shown = value;
+        if (tracked == AssetKind.IMAGE) shown = studio.engine().assets().textureLabel(value);
+        if (tracked == AssetKind.MODEL) shown = studio.engine().assets().modelLabel(value);
+        boolean missing = tracked != null && value != null && !value.isBlank() && shown == null;
+        ui.monoField(id, text, shown == null ? "" : shown, missing ? "Missing asset" : "none", set);
         if (missing) {
             ui.gui.roundedOutline(text, Theme.RADIUS, 1f, Theme.WARNING);
         }
-        String hint = missing ? "Choose a replacement for this texture" : "Choose a file from the project";
+        String hint = missing ? "Choose a replacement for this asset" : "Choose a file from the project";
         if (ui.iconButton(id + ":pick", Icon.FOLDER, pick, hint, false)) {
             AssetPicker.open(ui, studio, id, field.x(), field.y() + field.height() + 2f, Math.max(field.width(), 320f),
                     extensions, set);

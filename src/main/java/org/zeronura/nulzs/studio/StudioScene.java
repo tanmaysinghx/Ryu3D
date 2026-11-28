@@ -282,11 +282,12 @@ final class StudioScene extends Scene {
         return root.relativize(absolute).toString().replace('\\', '/');
     }
 
-    String spriteImageReference(String path) {
+    String assetReference(String path, AssetKind kind) {
+        String value = path == null ? "" : path.trim();
         try {
-            return engine().assets().trackTexture(path == null ? "" : path.trim());
+            return kind == AssetKind.MODEL ? engine().assets().trackModel(value) : engine().assets().trackTexture(value);
         } catch (IOException | IllegalArgumentException e) {
-            status("Could not assign a texture ID: " + e.getMessage(), true);
+            status("Could not assign an asset ID: " + e.getMessage(), true);
             return path;
         }
     }
@@ -2398,7 +2399,7 @@ final class StudioScene extends Scene {
         }
         Sprite2D sprite = new Sprite2D();
         if (image != null) {
-            sprite.image = spriteImageReference(image);
+            sprite.image = assetReference(image, AssetKind.IMAGE);
             sprite.nativeSize = true;
         } else {
             sprite.color = Color.rgb(0x4C8DF6);
@@ -2505,7 +2506,7 @@ final class StudioScene extends Scene {
                 }
                 Entity entity = doc.createEntity(stem(file), null);
                 entity.transform().position.set(at);
-                Model3D model = new Model3D(path);
+                Model3D model = new Model3D(assetReference(path, AssetKind.MODEL));
                 doc.addComponent(entity, model);
                 doc.select(entity);
                 selectionChanged();
@@ -2517,7 +2518,7 @@ final class StudioScene extends Scene {
                     status("Only files in the project's assets can go in the scene", true);
                     return;
                 }
-                String reference = spriteImageReference(path);
+                String reference = assetReference(path, AssetKind.IMAGE);
                 if (onto != null && onto.get(Sprite2D.class) != null) {
                     Sprite2D sprite = onto.get(Sprite2D.class);
                     sprite.image = reference;
@@ -3560,7 +3561,7 @@ final class StudioScene extends Scene {
             try {
                 engine().assets().removeTextureMetadata(file);
             } catch (IOException e) {
-                status("Deleted the file, but could not remove its texture metadata: " + e.getMessage(), true);
+                status("Deleted the file, but could not remove its asset metadata: " + e.getMessage(), true);
                 return;
             }
         }

@@ -180,9 +180,12 @@ cd Ryu3D
         <p>
           Click an entity in the Hierarchy or Scene viewport, then press
           <kbd>F</kbd> with the scene focused. The editor camera frames the
-          selection. Hold <kbd>Alt</kbd> and drag with the left mouse button to
-          orbit, middle-drag to pan, and scroll to zoom. Click an end of the XYZ
-          compass to snap to that axis.
+          selection. Choose the hand icon in the left tool shelf or press
+          <kbd>H</kbd>. Drag with the left mouse button to pan in 2D or 3D.
+          In 3D, hold <kbd>Alt</kbd> (Option on Mac) and drag to orbit the
+          point in focus, or right-drag to look around from the camera’s position.
+          You can also middle-drag to pan while another tool is selected.
+          Scroll to zoom, or click an end of the XYZ compass to snap to that axis.
         </p>
         <figure>
           <a href="assets/guide-editor.webp"
@@ -337,6 +340,14 @@ cd Ryu3D
           <strong>Apply to Prefab</strong> to write the override to the source.
           Other instances inherit the updated value unless they have their own
           override.
+        </p>
+        <h2>Move a 3D model</h2>
+        <p>
+          Drag a model from the Project tray into a scene to place it. You can
+          rename the file or move its folder within the tray and its instances
+          will still load when you reopen the project. For models with external
+          textures or buffers, move their containing folder together to preserve
+          the model’s internal file paths.
         </p>
         <h2>Find and move assets</h2>
         <p>

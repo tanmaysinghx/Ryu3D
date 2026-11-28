@@ -14,12 +14,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
 import static org.lwjgl.opengl.GL33.GL_CLAMP_TO_EDGE;
 import static org.lwjgl.opengl.GL33.GL_REPEAT;
 
 /**
- * Loads and caches a game's files. Textures can also be named by a stable project asset ID.
+ * Loads and caches a game's files. Textures and models can also be named by a stable project asset ID.
  *
  * <p>Paths are searched through the configured roots in order — the project's own {@code assets/} first,
  * then the engine's — so a project can override a shared asset by placing a file at the same path.
@@ -34,11 +35,13 @@ public final class Assets {
     private final Map<TextureKey, Texture> textures = new HashMap<>();
     private final List<Texture> retiredTextures = new ArrayList<>();
     private final Map<String, Path> texturePaths = new HashMap<>();
+    private final Map<String, Path> modelPaths = new HashMap<>();
     private final Map<Path, Integer> revisions = new HashMap<>();
     private int revisionClock;
     private int locationRevision;
     private final Map<String, AudioClip> sounds = new HashMap<>();
-    private final Map<String, Model> models = new HashMap<>();
+    private final Map<Path, Model> models = new HashMap<>();
+    private final List<Model> retiredModels = new ArrayList<>();
 
     public Assets(List<Path> roots, BooleanSupplier audioAvailable) {
         this.roots = List.copyOf(roots);
@@ -82,16 +85,25 @@ public final class Assets {
     }
 
     private Path lookupTexture(String reference) {
+        return lookupReference(reference, file -> !ProjectAssetReferences.isPrefab(file) && !ProjectAssetReferences.isModel(file));
+    }
+
+    /** The current model file for a stable ID or a legacy path. Resolving never writes metadata. */
+    public Path resolveModel(String reference) {
+        return modelPaths.computeIfAbsent(reference, key -> lookupReference(key, ProjectAssetReferences::isModel));
+    }
+
+    private Path lookupReference(String reference, Predicate<Path> accepts) {
         if (ProjectAssetReferences.isReference(reference)) {
             Path file = references.resolveId(reference);
-            return ProjectAssetReferences.isPrefab(file) ? null : file;
+            return file != null && accepts.test(file) ? file : null;
         }
         Path path = Path.of(reference);
         if (!path.isAbsolute() && !roots.isEmpty()) {
             Path local = roots.getFirst().resolve(path);
             if (!Files.isRegularFile(local)) {
                 Path moved = references.resolvePrevious(path.normalize());
-                if (moved != null && !ProjectAssetReferences.isPrefab(moved)) {
+                if (moved != null && accepts.test(moved)) {
                     return moved;
                 }
             }
@@ -105,7 +117,19 @@ public final class Assets {
             return reference;
         }
         Path file = resolveTexture(reference);
-        return ProjectAssetReferences.isPrefab(file) ? reference : references.track(file, reference);
+        return ProjectAssetReferences.isPrefab(file) || ProjectAssetReferences.isModel(file) ? reference : references.track(file, reference);
+    }
+
+    public String trackModel(String reference) throws IOException {
+        if (reference == null || reference.isBlank() || ProjectAssetReferences.isReference(reference)) return reference;
+        Path file = lookupReference(reference, ProjectAssetReferences::isModel);
+        modelPaths.put(reference, file);
+        if (!ProjectAssetReferences.isModel(file)) return reference;
+        String id = references.track(file, reference);
+        if (ProjectAssetReferences.isReference(id) && !file.equals(references.resolveId(id))) {
+            throw new IOException("Ambiguous model identity: " + file);
+        }
+        return id;
     }
 
     /** Resolves a project prefab by stable ID or by a historical project-relative path. Read-only. */
@@ -141,7 +165,23 @@ public final class Assets {
         if (!ProjectAssetReferences.isReference(reference)) {
             return reference;
         }
-        Path file = resolveTexture(reference);
+        return projectLabel(resolveTexture(reference));
+    }
+
+    public String modelLabel(String reference) {
+        if (reference == null || reference.isBlank()) return reference;
+        if (ProjectAssetReferences.isReference(reference)) return projectLabel(resolveModel(reference));
+        try {
+            if (roots.isEmpty() || Path.of(reference).isAbsolute()) return reference;
+            Path file = resolveModel(reference);
+            Path root = roots.getFirst().toAbsolutePath().normalize();
+            return file.startsWith(root) ? ProjectAssetReferences.portable(root.relativize(file)) : reference;
+        } catch (java.nio.file.InvalidPathException e) {
+            return reference;
+        }
+    }
+
+    private String projectLabel(Path file) {
         return file == null ? null : ProjectAssetReferences.portable(roots.getFirst().toAbsolutePath().normalize().relativize(file));
     }
 
@@ -221,7 +261,9 @@ public final class Assets {
 
     /** A 3D model (glTF, FBX, OBJ — anything Assimp reads), with materials and animations. */
     public Model model(String path) {
-        return models.computeIfAbsent(path, key -> AssetLoader.loadModel(resolve(path).toString()));
+        Path file = resolveModel(path);
+        if (file == null) throw new IllegalArgumentException("Missing project model " + path);
+        return models.computeIfAbsent(file, key -> AssetLoader.loadModel(key.toString()));
     }
 
     /** A text file's contents, e.g. a level layout. Not cached. */
@@ -260,12 +302,27 @@ public final class Assets {
         return Math.max(locationRevision, revisions.getOrDefault(file, 0));
     }
 
-    /** Moves an editor asset together with any texture metadata. */
+    /** Changes when the project asset index is refreshed. */
+    public int locationRevision() {
+        return locationRevision;
+    }
+
+    /** Moves an editor asset together with its identity metadata and cached resources. */
     public void moveProjectAsset(Path source, Path destination) throws IOException {
         Path from = source.toAbsolutePath().normalize();
         Path to = destination.toAbsolutePath().normalize();
         try {
             references.move(from, to);
+            Map<Path, Model> movedModels = new HashMap<>();
+            models.entrySet().removeIf(entry -> {
+                if (!entry.getKey().startsWith(from)) return false;
+                movedModels.put(to.resolve(from.relativize(entry.getKey())), entry.getValue());
+                return true;
+            });
+            movedModels.forEach((path, model) -> {
+                Model old = models.put(path, model);
+                if (old != null) retiredModels.add(old);
+            });
             Map<TextureKey, Texture> moved = new HashMap<>();
             textures.entrySet().removeIf(entry -> {
                 TextureKey key = entry.getKey();
@@ -299,6 +356,12 @@ public final class Assets {
     public void refreshTextureReferences() {
         references.refresh();
         texturePaths.clear();
+        modelPaths.clear();
+        models.entrySet().removeIf(entry -> {
+            if (Files.isRegularFile(entry.getKey())) return false;
+            retiredModels.add(entry.getValue());
+            return true;
+        });
         locationRevision = ++revisionClock;
         textures.entrySet().removeIf(entry -> {
             if (Files.isRegularFile(entry.getKey().path())) {
@@ -319,6 +382,8 @@ public final class Assets {
         retiredTextures.forEach(Texture::delete);
         sounds.values().forEach(AudioClip::delete);
         models.values().forEach(Model::delete);
+        retiredModels.forEach(Model::delete);
+        retiredModels.clear();
         textures.clear();
         retiredTextures.clear();
         sounds.clear();

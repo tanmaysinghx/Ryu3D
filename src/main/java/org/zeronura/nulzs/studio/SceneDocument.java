@@ -6,6 +6,7 @@ import org.joml.Vector3f;
 import org.zeronura.nulzs.core.Engine;
 import org.zeronura.nulzs.data.Json;
 import org.zeronura.nulzs.graphics2d.Sprite2D;
+import org.zeronura.nulzs.graphics3d.Model3D;
 import org.zeronura.nulzs.scene.Component;
 import org.zeronura.nulzs.scene.Entity;
 import org.zeronura.nulzs.scene.PrefabLinks;
@@ -258,11 +259,11 @@ final class SceneDocument {
         settle();
         PrefabLinks.trackSources(scene.entities(), engine.assets());
         saveOwnFiles(scene.entities());
-        Map<Sprite2D, String> previous = stabilizeSpriteTextures(scene.entities());
+        var rollback = stabilizeAssetReferences(scene.entities());
         try {
             SceneFile.write(to, toJson());
         } catch (IOException | RuntimeException e) {
-            previous.forEach((sprite, image) -> sprite.image = image);
+            rollback.forEach(Runnable::run);
             throw e;
         }
         file = to;
@@ -270,24 +271,32 @@ final class SceneDocument {
         saved = current;
     }
 
-    private Map<Sprite2D, String> stabilizeSpriteTextures(List<Entity> entities) {
-        Map<Sprite2D, String> previous = new HashMap<>();
+    private List<Runnable> stabilizeAssetReferences(List<Entity> entities) {
+        List<Runnable> rollback = new ArrayList<>();
         for (Entity entity : entities) {
             for (Component component : entity.components()) {
-                if (component instanceof Sprite2D sprite) {
-                    try {
-                        String reference = engine.assets().trackTexture(sprite.image);
-                        if (!java.util.Objects.equals(reference, sprite.image)) {
-                            previous.put(sprite, sprite.image);
+                try {
+                    if (component instanceof Sprite2D sprite) {
+                        String path = sprite.image;
+                        String reference = engine.assets().trackTexture(path);
+                        if (!java.util.Objects.equals(reference, path)) {
+                            rollback.add(() -> sprite.image = path);
                             sprite.image = reference;
                         }
-                    } catch (IOException | IllegalArgumentException e) {
-                        System.err.println("[Editor] Keeping the texture path for " + entity.name() + ": " + e.getMessage());
+                    } else if (component instanceof Model3D model) {
+                        String path = model.path;
+                        String reference = engine.assets().trackModel(path);
+                        if (!java.util.Objects.equals(reference, path)) {
+                            rollback.add(() -> model.path = path);
+                            model.path = reference;
+                        }
                     }
+                } catch (IOException | IllegalArgumentException e) {
+                    System.err.println("[Editor] Keeping the asset path for " + entity.name() + ": " + e.getMessage());
                 }
             }
         }
-        return previous;
+        return rollback;
     }
 
     /** Saves what the scene's components keep in files of their own — a map's — before the scene that names them. */
@@ -476,12 +485,12 @@ final class SceneDocument {
             treeIds.put(entity, idOf(entity));
         }
         saveOwnFiles(tree);
-        var previous = stabilizeSpriteTextures(tree);
+        var rollback = stabilizeAssetReferences(tree);
         try {
             ScenePrefab.save(file, root, treeIds, prefabPath(file), catalog.loader(), engine.assets());
             changed();
         } catch (IOException | RuntimeException e) {
-            previous.forEach((sprite, image) -> sprite.image = image);
+            rollback.forEach(Runnable::run);
             throw e;
         }
     }

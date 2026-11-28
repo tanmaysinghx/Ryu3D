@@ -31,7 +31,7 @@ import java.util.Map;
  */
 public class Model3D extends ModelRenderer implements WearsMaterial, StoresData {
 
-    @Asset({"glb", "gltf", "fbx", "obj", "dae", "blend"})
+    @Asset({"glb", "gltf", "fbx", "obj", "dae", "blend", "3ds", "ply", "stl"})
     public String path = "";
     @Tooltip("Which of the file's animations to play, counting from 0; -1 for none")
     public int clip = -1;
@@ -41,6 +41,7 @@ public class Model3D extends ModelRenderer implements WearsMaterial, StoresData 
     public String material = "";
 
     private String loadedPath = "";
+    private int loadedRevision;
     private int loadedClip = -1;
     private boolean failed;
 
@@ -180,19 +181,25 @@ public class Model3D extends ModelRenderer implements WearsMaterial, StoresData 
     /** Loads the model again if the path or clip changed. A file that won't load leaves nothing drawn and says why once. */
     public void reload() {
         String wanted = path == null ? "" : path.trim();
-        if (!wanted.equals(loadedPath)) {
+        var assets = scene() != null && scene().engine() != null ? scene().assets() : null;
+        int revision = assets == null ? -1 : assets.locationRevision();
+        if (!wanted.equals(loadedPath) || revision != loadedRevision) {
+            Model previous = model;
+            loadedRevision = revision;
             loadedPath = wanted;
-            loadedClip = Integer.MIN_VALUE;
             model = null;
-            animator = null;
             failed = false;
-            if (!wanted.isEmpty() && scene() != null && scene().engine() != null) {
+            if (!wanted.isEmpty() && assets != null) {
                 try {
-                    model = scene().assets().model(wanted);
+                    model = assets.model(wanted);
                 } catch (RuntimeException e) {
                     failed = true;
                     System.err.println("[Model3D] Could not load " + wanted + ": " + e.getMessage());
                 }
+            }
+            if (model != previous) {
+                animator = null;
+                loadedClip = Integer.MIN_VALUE;
             }
         }
         if (clip != loadedClip && model != null) {

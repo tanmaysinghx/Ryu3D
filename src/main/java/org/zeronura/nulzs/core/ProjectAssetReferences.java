@@ -20,12 +20,21 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-/** Project-local image and prefab identities and the previous relative paths that legacy scenes can still use. */
+/** Project-local image, model and prefab identities and the previous relative paths that legacy scenes can still use. */
 final class ProjectAssetReferences {
 
     private static final String PREFIX = "asset:";
     private static final String SUFFIX = ".nulzs-asset";
     private static final Set<String> EXTENSIONS = Set.of("png", "jpg", "jpeg", "bmp", "tga", "gif", "hdr", "psd");
+
+    private static final Set<String> MODEL_EXTENSIONS = Set.of("glb", "gltf", "fbx", "obj", "dae", "blend", "3ds", "ply", "stl");
+
+    static boolean isModel(Path file) {
+        if (file == null || file.getFileName() == null) return false;
+        String name = file.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        return dot >= 0 && MODEL_EXTENSIONS.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT));
+    }
 
     private record Metadata(UUID id, List<String> paths, boolean pixelArt) {}
     private record Index(Map<String, Path> ids, Map<String, Path> paths, Map<Path, String> fileIds, Map<String, List<Path>> prefabAliases) {}
@@ -105,7 +114,7 @@ final class ProjectAssetReferences {
     }
 
     void setPixelArt(Path file, boolean pixelArt) throws IOException {
-        if (file == null || isPrefab(file) || !managedAsset(file)) {
+        if (file == null || isPrefab(file) || isModel(file) || !managedAsset(file)) {
             throw new IOException("Choose an image inside the project assets folder.");
         }
         remember(file, pixelArt);
@@ -201,7 +210,7 @@ final class ProjectAssetReferences {
         }
         String name = file.getFileName().toString();
         int dot = name.lastIndexOf('.');
-        return isPrefab(file) || Files.isRegularFile(sidecar(file))
+        return isPrefab(file) || isModel(file) || Files.isRegularFile(sidecar(file))
                 || dot >= 0 && EXTENSIONS.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT));
     }
 
@@ -249,7 +258,7 @@ final class ProjectAssetReferences {
         if (!knownPath) paths.add(relative);
         Metadata updated = new Metadata(stored.id(), List.copyOf(paths), nearest);
         try {
-            write(sidecar, updated, exists);
+            write(file, updated, exists);
         } catch (FileAlreadyExistsException e) {
             // Another editor may have registered this texture while we were writing the candidate.
             if (exists) throw e;
@@ -278,13 +287,14 @@ final class ProjectAssetReferences {
         }
     }
 
-    private static void write(Path sidecar, Metadata metadata, boolean replace) throws IOException {
+    private static void write(Path asset, Metadata metadata, boolean replace) throws IOException {
+        Path sidecar = sidecar(asset);
         Path temporary = Files.createTempFile(sidecar.getParent(), ".nulzs-asset-", ".saving");
         try {
             Map<String, Object> fields = new java.util.LinkedHashMap<>();
             fields.put("id", metadata.id().toString());
             fields.put("paths", metadata.paths());
-            if (!sidecar.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".prefab" + SUFFIX)) {
+            if (!isPrefab(asset) && !isModel(asset)) {
                 fields.put("spritePixelArt", metadata.pixelArt());
             }
             Files.writeString(temporary, Json.pretty(fields));
