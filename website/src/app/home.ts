@@ -5,8 +5,17 @@ import { DownloadButton } from "./download";
   selector: "ryu-home",
   imports: [DownloadButton],
   templateUrl: "./home.html",
+  styleUrl: "./home.css",
 })
 export class Home {
+  readonly outline = signal(false);
+  readonly outlineLoaded = signal(false);
+
+  showOutline() {
+    this.outlineLoaded.set(true);
+    this.outline.set(true);
+  }
+
   readonly tools = [
     {
       name: "Scene editor",

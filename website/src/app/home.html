@@ -1,12 +1,25 @@
-<section class="hero" aria-labelledby="headline">
-  <img
-    class="cover"
-    src="assets/shrine-valley.webp"
-    fetchpriority="high"
-    width="1774"
-    height="887"
-    alt=""
-  />
+<section class="hero" [class.show-outline]="outline()" aria-labelledby="headline">
+  <div class="landscape" aria-hidden="true">
+    <img class="cover" src="assets/shrine-valley.webp" fetchpriority="high"
+      width="1774" height="887" alt="" />
+    @if (outlineLoaded()) {
+      <svg class="line-study" focusable="false">
+        <defs>
+          <filter id="valley-ink" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+            <feColorMatrix type="saturate" values="0" />
+            <feConvolveMatrix order="3" kernelMatrix="-1 -1 -1 -1 8 -1 -1 -1 -1" divisor="0.8" preserveAlpha="true" />
+            <feComponentTransfer>
+              <feFuncR type="table" tableValues="0.055 0.59 0.84" />
+              <feFuncG type="table" tableValues="0.12 0.78 0.94" />
+              <feFuncB type="table" tableValues="0.19 0.94 1" />
+            </feComponentTransfer>
+          </filter>
+        </defs>
+        <image href="assets/shrine-valley.webp" width="100%" height="100%"
+          preserveAspectRatio="xMaxYMid slice" filter="url(#valley-ink)" />
+      </svg>
+    }
+  </div>
   <div class="shell hero-content">
     <p class="kicker"><span class="rule"></span>Open-source game engine</p>
     <h1 id="headline">Build worlds.<br /><em>Write Java.</em></h1>
@@ -16,7 +29,13 @@
     </p>
     <ryu-download />
   </div>
-  <p class="art-credit">Shrine Valley <span>/ Concept art</span></p>
+  <div class="art-controls">
+    <p class="art-credit">Shrine Valley <span>/ Concept art</span></p>
+    <div class="art-switch" role="group" aria-label="Artwork rendering">
+      <button type="button" [attr.aria-pressed]="!outline()" (click)="outline.set(false)">Color</button>
+      <button type="button" [attr.aria-pressed]="outline()" (click)="showOutline()">Outline</button>
+    </div>
+  </div>
 </section>
 <div class="spec-rail">
   <dl class="shell specs">
@@ -68,13 +87,12 @@
         [href]="'assets/' + view().image + '.webp'"
         [attr.aria-label]="'Open full-size ' + view().name + ' screenshot'"
       >
-        <img
-          [src]="'assets/' + view().image + '.webp'"
-          [alt]="view().alt"
-          width="2160"
-          height="1350"
-          loading="lazy"
-      /></a>
+        @for (tool of tools; track tool.image) {
+          <img [src]="'assets/' + tool.image + '.webp'" [alt]="tool.alt"
+            [class.visible]="view() === tool" [attr.aria-hidden]="view() !== tool"
+            width="2160" height="1350" loading="lazy" />
+        }
+      </a>
       <figcaption>
         <span>Ryu3D Studio <i>/</i> {{ view().name }}</span
         ><a [href]="'assets/' + view().image + '.webp'"
