@@ -34,6 +34,7 @@ Usage: ./engine [command] [arguments]
                            make 2.5D rigs (.rig.json) from layered .psd files that have none
                            (--force remakes them; --preview writes pose sheets as PNGs)
   test [Project|--all]     run the engine's unit tests, a project's, or all of them
+  mcp                      start the stdio MCP server for AI agents (Claude, Cursor, etc.)
   install                  install the engine in the local Maven repository now, changed or not
 
 Each project in projects/ is a Maven project of its own that uses the engine as a library; the engine is installed
@@ -215,6 +216,10 @@ case "$command" in
         ;;
     install)
         install_engine --always
+        ;;
+    mcp)
+        classpath=$(engine_classpath)
+        exec java -Djava.awt.headless=true --enable-native-access=ALL-UNNAMED -cp "$classpath" org.zeronura.nulzs.mcp.RyuMcpServer "$@"
         ;;
     help|-h|--help)
         usage

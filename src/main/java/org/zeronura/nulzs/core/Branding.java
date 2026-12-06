@@ -30,6 +30,16 @@ public final class Branding {
         return load(BADGE);
     }
 
+    /** Optional per-release splash background; returns null when absent so the dark reveal acts as fallback. */
+    public static Texture loadSplashBackground() {
+        for (String candidate : new String[]{"/branding/splash-background.png", "/branding/splash-background.jpg"}) {
+            if (Branding.class.getResource(candidate) != null) {
+                return load(candidate);
+            }
+        }
+        return null;
+    }
+
     private static Texture load(String resource) {
         try {
             ByteBuffer png = readPng(resource);
